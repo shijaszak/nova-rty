@@ -20,32 +20,13 @@ type Row = {
 
 type Phase = 'idle' | 'running' | 'passed' | 'failed' | 'blocked' | 'stopped';
 
-const GENRES: { name: string; hint: string; prompt: string }[] = [
-  { name: 'Endless runner', hint: 'jump and duck', prompt: 'An endless runner: a courier fox sprints across city rooftops at dusk, jumping gaps and ducking under laundry lines, with the pace slowly rising' },
-  { name: 'Brick breaker', hint: 'paddle and ball', prompt: 'A brick breaker: bounce a glowing seed off a leaf paddle to clear rows of ice crystals, with a few crystals that drop helpful power-ups' },
-  { name: 'Grow-as-you-eat', hint: 'snake style', prompt: 'A grow-as-you-eat game: a paper dragon winds around a lantern festival eating fireflies and getting longer, and must not bite its own tail or hit the walls' },
-  { name: 'Space shooter', hint: 'dodge and fire', prompt: 'A space shooter: a small repair drone strafes left and right firing bolts at waves of drifting junk robots that speed up over time' },
-  { name: 'Tap to fly', hint: 'one button', prompt: 'A one-button tap-to-fly game: a kite rises with each press and sinks when released, threading through gaps between monsoon clouds' },
-  { name: 'Platformer', hint: 'run and jump', prompt: 'A single-screen platformer: a young mountaineer jumps between moving ledges to collect five flags while avoiding rolling snowballs' },
-];
-
-const ACTIONS: { name: string; hint: string; prompt: string }[] = [
-  { name: 'Versus fighter', hint: 'one-on-one, 3 rounds', prompt: 'A 3D versus fighting game seen from the side: a silver-crested street fighter in a teal jacket with a white aura faces a masked rival in midnight violet with a lightning aura, on a storm arena, best of three rounds with punches, kicks, blocks and a special move' },
-  { name: 'Energy battle', hint: 'waves, then a boss', prompt: 'A 3D energy-battle action game: a silver-crested fighter in a teal jacket with a white aura fights waves of imps and brutes on a wasteland arena, firing green energy blasts, then faces a towering horned titan' },
-  { name: 'Boss duel', hint: 'one giant enemy', prompt: 'A 3D boss duel: a warrior with a crimson cape and a cyan aura fights one colossal storm titan under a purple sky, dodging ground slams and homing blasts and answering with punches and energy blasts' },
-  { name: 'Monster hunt', hint: 'relics and creatures', prompt: 'A 3D monster hunt: a young fighter with a green aura crosses an emerald arena collecting five energy relics while flying wyrms and drones attack, then defeats the guardian brute to win' },
-];
-
-const ADVENTURES: { name: string; hint: string; prompt: string }[] = [
-  { name: 'Lava arena', hint: 'survive the heat', prompt: 'A 3D energy-battle action game: a fighter with a ponytail and a white aura battles lava imps and drones on a volcanic arena, then defeats a magma titan' },
-  { name: 'Space showdown', hint: 'fight among stars', prompt: 'A 3D energy-battle action game: a caped hero with a violet aura fights robotic drones and a serpent wyrm on a floating arena in space, then destroys the mothership guardian titan' },
-  { name: 'Snow guardian', hint: 'icy boss fight', prompt: 'A 3D boss duel: a fighter with crested blue hair and an ice-blue aura faces a frost titan on a snowy arena, with brutes joining the fight at half health' },
-];
-
-const EXAMPLES = [
-  'A lighthouse keeper catches falling stars in a lantern while dodging storm clouds',
-  'A paper boat steers down a rainy street gutter, collecting leaves and avoiding drains',
-  'A grandmother on a scooter delivers tiffin boxes through traffic before lunch gets cold',
+const MATCHES: { name: string; hint: string; prompt: string }[] = [
+  { name: 'Storm duel', hint: 'lightning arena', prompt: 'A silver-crested street fighter in a teal jacket with a white aura faces a masked rival in midnight violet with a lightning aura, on a storm arena, with punches, kicks, blocks and a fireball special' },
+  { name: 'Lava dojo', hint: 'heavy vs fast', prompt: 'A heavyweight brawler in black with short dark hair and an ember aura faces a quick silver-haired striker in dark blue with a frost aura, on a lava arena. The brawler hits harder and moves slower, the striker is faster with lighter hits' },
+  { name: 'Snow temple', hint: 'monk vs ronin', prompt: 'A calm monk in saffron and white with a golden aura faces a wandering sword-less ronin in grey with a crimson aura, on a snow arena, with slow powerful kicks and a rising palm special' },
+  { name: 'Space station', hint: 'robot rivals', prompt: 'Two rival androids, one chrome white with a cyan aura and one gunmetal with a magenta aura, fight on a space arena with fast jabs, a spinning kick and a charged plasma special' },
+  { name: 'Emerald grove', hint: 'nature spirits', prompt: 'A forest guardian in green and bronze with a leaf-green aura faces a river spirit in deep blue with a pale aqua aura, on an emerald arena, with flowing kicks and a wave special' },
+  { name: 'Wasteland grudge', hint: 'old rivals', prompt: 'Two old rivals meet again on a wasteland arena: a scarred veteran in a sand-coloured coat with an amber aura and a young challenger in red with a white aura, best of three, with a hard-hitting special each' },
 ];
 
 async function postJson<T>(url: string, body: unknown, signal: AbortSignal): Promise<{ status: number; data: T }> {
@@ -282,13 +263,13 @@ export default function Studio({ remixId }: { remixId: string | null }) {
   return (
     <div className="studio">
       <section className="left">
-        <h1>{editing && spec ? <>Keep shaping <em>{spec.title}</em></> : parent ? <>Remix <em>{parent.spec.title}</em></> : <>Prompt a game into existence</>}</h1>
+        <h1>{editing && spec ? <>Keep shaping <em>{spec.title}</em></> : parent ? <>Remix <em>{parent.spec.title}</em></> : <>Prompt your own fight into existence</>}</h1>
         <p className="lede">
           {editing
             ? 'Your game passed. Keep chatting to change it: each request is redesigned, rewritten and playtested again. If a change breaks it, you keep the last working version.'
             : parent
             ? 'Say what should change. The agents redesign it, rewrite the code, playtest it again, and you publish it as a new game.'
-            : 'Describe a game. A designer agent specs it, a programmer agent writes it, a bot playtests it in a sandbox, and a debugger agent fixes what the bot finds. You decide whether to publish.'}
+            : 'One game: a one-on-one 3D fighter. Describe the two fighters, the arena and the moves. A designer agent specs the match, a programmer agent builds it, a bot playtests it in a sandbox, and a debugger agent fixes what the bot finds. Then tune it by chat and publish it for others to play and remix.'}
         </p>
         {health && !health.modelReady && (
           <div className="banner warn">No AI model key is configured on this server, so the agents cannot run yet. Published games in the gallery still play.</div>
@@ -298,7 +279,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         <textarea
           value={prompt}
           onChange={(e) => setPrompt(e.target.value.slice(0, 600))}
-          placeholder={parent || editing ? 'For example: make it night time, add a shield pickup, and speed everything up' : 'For example: a paper boat steers down a rainy street gutter...'}
+          placeholder={parent || editing ? 'For example: make the rival faster, add an uppercut, move the fight to a snow arena' : 'For example: a street boxer in a yellow hoodie against a masked acrobat in purple, on a storm arena...'}
           rows={4}
           disabled={running}
           aria-label="Game prompt"
@@ -319,25 +300,13 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         )}
         {!parent && !editing && rows.length === 0 && (
           <>
-            <div className="modes" role="tablist">
-              <button className={mode === '3d' ? 'on' : ''} onClick={() => setMode('3d')} disabled={running}>3D action</button>
-              <button className={mode === '2d' ? 'on' : ''} onClick={() => setMode('2d')} disabled={running}>2D arcade</button>
-            </div>
-            <h2>{mode === '3d' ? 'Start from a popular 3D format' : 'Start from a popular genre'}</h2>
+            <h2>Pick a match-up, or describe your own</h2>
             <div className="genres">
-              {(mode === '3d' ? [...ACTIONS, ...ADVENTURES] : GENRES).map((g) => (
+              {MATCHES.map((g) => (
                 <button key={g.name} onClick={() => setPrompt(g.prompt)} disabled={running}><strong>{g.name}</strong><span>{g.hint}</span></button>
               ))}
             </div>
-            {mode === '2d' && <h2>Or try an idea</h2>}
           </>
-        )}
-        {!parent && !editing && rows.length === 0 && mode === '2d' && (
-          <div className="examples">
-            {EXAMPLES.map((ex) => (
-              <button key={ex} onClick={() => setPrompt(ex)} disabled={running}>{ex}</button>
-            ))}
-          </div>
         )}
 
         {rows.length > 0 && (

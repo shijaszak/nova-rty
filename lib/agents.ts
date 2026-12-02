@@ -30,6 +30,8 @@ Rules:
 
 const DESIGN_3D = `
 
+THIS HARNESS BUILDS ONE GAME: a one-on-one versus fighting game. ALWAYS use the "versus" structure below, whatever the request says. The request only decides the two fighters (names, looks, auras), the arena theme, the feel of the moves and any rule tweaks. If the request asks for some other kind of game, turn its idea into two fighters and an arena, and say so in "originalityNote".
+
 This game is a 3D ACTION game in an energy-battle anime style, built on the harness's action kit: a cel-shaded martial-arts hero with a glowing aura who can run, jump, punch and fire energy blasts, in a dramatic open arena.
 Design for that:
 - Pick one structure:

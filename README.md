@@ -5,19 +5,21 @@
 
 RTY Buildathon #2 entry · `roadtoycmu` · **Track 01: A popular game**
 
-**What it does, in one line:** pick a popular game style (3D adventure or 2D arcade) or type any idea, and a team of agents designs a browser game, writes it, playtests it with a bot and fixes what the bot finds; you keep shaping it by chatting, then publish it for other people to play and remix.
+**What it does, in one line:** one game, a 3D one-on-one fighter, with an agent harness around it: describe your fighters, arena and moves, and agents design the match, write it, playtest it with a bot and fix what the bot finds; you tune it by chat, then publish it for others to play and remix.
 
 - **Team:** NOVA
 - **Members:** Shijas Mohammed, Ritwik Saraf
 
 ## Using it
 
-1. Choose **3D action** (versus fighter, energy battle, boss duel, monster hunt, lava arena, space showdown, snow guardian) or **2D arcade** (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer), or type your own idea.
-2. Watch the agents work, and watch the bot play your game before you do.
-3. Keep chatting to change it ("make it night", "add a shield"). Every change is redesigned, rewritten and playtested again. If a change breaks the game, you keep the last version that passed.
-4. Publish. Anyone can play it and remix it into their own.
+The harness is built around **one game: a one-on-one 3D versus fighter** (side-on camera, two health bars, round timer, best of three, punch, kick, block, jump and an energy special, against a computer rival).
 
-The genre starters produce original games in that genre. The harness does not copy existing games: if a prompt names one, the designer makes its own game of that type and says so.
+1. Pick a match-up (storm duel, lava dojo, snow temple, space station, emerald grove, wasteland grudge) or describe your own two fighters, arena and moves.
+2. Watch the agents work, and watch the bot play your match before you do.
+3. Keep chatting to change it ("make the rival faster", "add an uppercut"). Every change is redesigned, rewritten and playtested again. If a change breaks the game, you keep the last version that passed.
+4. Publish. Anyone can play your match and remix it into their own.
+
+Every fighter is an original character. If a prompt names an existing game or character, the designer makes its own fighters in that spirit and says so. If a prompt asks for a different kind of game, the designer turns the idea into two fighters and an arena.
 
 ## The problem
 

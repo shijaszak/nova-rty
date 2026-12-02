@@ -3,8 +3,8 @@ import Link from 'next/link';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'NOVA Forge: prompt a game into existence',
-  description: 'An agent harness that designs, codes, playtests, fixes and publishes small browser games from a prompt.',
+  title: 'NOVA Forge: prompt your own fight into existence',
+  description: 'An agent harness around one game, a 3D versus fighter: it designs, codes, playtests, fixes and publishes your match from a prompt.',
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
