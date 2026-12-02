@@ -36,11 +36,13 @@ Design for that:
   * battle: the hero fights 2 or 3 waves of creatures, then a giant boss. Defeat the boss to win.
   * duel: one long fight against a single powerful boss with several attack patterns.
   * hunt: the hero roams the arena collecting 4 to 6 energy relics while creatures attack, then defeats a guardian to win.
+  * versus: a one-on-one FIGHTING GAME seen from the side, like an arcade fighter. Two named fighters face each other and move only left and right. Best of 3 rounds, 60 second round timer, the player against a computer opponent. Use this whenever the request is a fighting game, a duel between two fighters, or names an existing fighting game. Its controls are exactly these 6: KeyA (move left), KeyD (move right), Space (jump), KeyS (block), KeyX (punch), KeyZ (kick). Describe both fighters' looks in "entities".
 - Enemy types available: "imp" (small, fast), "brute" (big, slow, hits hard), "drone" (floating, shoots), "wyrm" (flying serpent), "titan" (the boss). Name them with your own original names.
 - Arena themes available: wasteland, emerald, storm, snow, lava, space. Pick the one that fits and say it in the description.
 - The hero has health and energy. Blasts cost energy, which recharges. A run can be lost (health reaches zero) and won.
 - Describe the hero's look in "entities": suit colour, hair colour and style (spikes, tail, crest), aura colour. Original character, original name.
-- Controls, exactly these 7 (this overrides the limit of 4 above): KeyW, KeyA, KeyS, KeyD to move, Space to jump, KeyX for a melee combo, KeyZ for an energy blast. List Space as "Jump".
+- Controls for battle, duel and hunt, exactly these 7 (this overrides the limit of 4 above): KeyW, KeyA, KeyS, KeyD to move, Space to jump, KeyX for a melee combo, KeyZ for an energy blast. List Space as "Jump".
+- Put the structure name (battle, duel, hunt or versus) as the first word of "genre".
 - Keep it winnable in about 90 seconds.`;
 
 function cleanSpec(raw: Partial<GameSpec> & { controls?: unknown }): GameSpec {
@@ -132,6 +134,7 @@ NOVA KIT API (exact; do not invent other methods):
       hero.setAura(0xcolor, power)   // glowing energy aura; hero.setAura(null) removes it
       hero.flash()   // white hit flash. hero.update(dt) must be called every frame.
       hero.chestPosition() / hero.handPosition() -> world Vector3 (use as the origin of blasts and beams)
+      hero.setHealth(0..1, 'NAME')   // floating name and health bar above the character (use it on every enemy whenever its hp changes; 0 hides it)
       hero.height, hero.radius
   const foe = NOVA.createCreature('imp'|'brute'|'drone'|'wyrm'|'titan', { color: 0x8a3ad6, accent: 0x22e0c0, scale: 1 });
       Same interface: position, pose('idle'|'run'|'hit'|'ko'...), attack('punch'), face(dx,dz), forward(), flash(), update(dt), chestPosition(), height, radius, kind. 'titan' is boss sized (about 5 tall). 'drone' and 'wyrm' float by themselves; keep their position.y at 0 to 3.
@@ -139,14 +142,20 @@ NOVA KIT API (exact; do not invent other methods):
       const b = fx.blast({ from: Vector3, dir: Vector3, speed: 26, color: 0x66ccff, size: 0.5, damage: 10, owner: 'player'|'enemy', life: 2.2, home: targetVector3OrNull, turn: 0..4 });
       fx.blasts is the live array. EVERY FRAME you must test collisions yourself: for each b in fx.blasts, if b.alive and its owner is the other side and b.position.distanceTo(target.chestPosition()) < b.radius + target.radius + 0.5 then apply b.damage and call b.kill() (kill shows the explosion). The kit moves blasts and removes dead ones.
       fx.beam(fromVec3, toVec3, color, width, life)   // instant energy beam visual
+      fx.lightning(fromVec3, toVec3, color, width)   // jagged electric arc
+      fx.strike(posVec3, color)   // lightning bolt from the sky onto a point, with impact
+      fx.dome(posVec3, color, radius, life)   // huge expanding energy sphere (visual only; you apply damage inside the radius). Great for boss area attacks and the hero's ultimate.
       fx.explosion(pos, color, size); fx.shockwave(pos, color, size); fx.sparks(pos, color, count); fx.burst(pos, color, size); fx.text(pos, '-25', '#ffe14a'); fx.clear()
   world.hud:
       hud.setBars({ health: 0..1, energy: 0..1 }); hud.setBoss('NAME', 0..1) or hud.setBoss(null); hud.setInfo('WAVE 1 / 3\nSCORE 120'); hud.banner('WAVE 2', 1400)
+      hud.setAbilities([{ key: 'X', name: 'COMBO', cooldown: 0..1 }, { key: 'Z', name: 'BLAST', cooldown: 0..1 }])   // ability icons, call every frame; cooldown 1 = just used, 0 = ready
+      hud.versus({ left: { name, health: 0..1, energy: 0..1 }, right: { name, health, energy }, timer: secondsLeft, round: 'ROUND 1' })   // fighting-game top bar, call every frame in a versus game instead of setBars
       hud.screen('TITLE', ['line one', 'line two'])   // full-screen menu / victory / defeat overlay. hud.screen(null) hides it and shows the bars.
+  world.sideView(fighterA, fighterB, dt)   // fighting-game camera for versus games: use it INSTEAD of world.follow. Fighters stay at z = 0 and move along X; on screen, left is -X and right is +X.
   NOVA.toon(0xcolor) -> cel-shaded material. NOVA.outlined(geometry, material) -> Mesh with a dark outline. NOVA.glow(0xcolor, size) -> additive glow Sprite.
 
 4. Game loop: one requestAnimationFrame loop (not setAnimationLoop). Each frame: dt = Math.min(0.05, seconds since last frame); if playing, run input, hero, enemies, collisions; then ALWAYS hero.update(dt), every creature.update(dt), world.follow(hero, dt, ...), world.update(dt), world.render() in every status including the menu.
-5. Controls from the spec, read with keydown/keyup on window using event.code, with preventDefault() for them plus Space and Enter. Movement speed about 9 units/s with hero.face() and pose 'run' / 'idle'. Space: jump with gravity (velocity about 11, gravity about 28), pose 'fly' while airborne. KeyX: hero.attack() alternating punch and kick with a 0.3s cooldown; it damages enemies within about 2.4 units in front, knocks them back, with fx.sparks, fx.text and enemy.flash(). KeyZ: energy blast from hero.handPosition() along hero.forward() (aim at the nearest enemy if one is within 30 units), costs energy, 0.35s cooldown, pose 'blast' briefly. Energy recharges over time. Also pointerdown on the canvas starts a run when not playing.
+5. Controls from the spec, read with keydown/keyup on window using event.code, with preventDefault() for them plus Space and Enter. Movement speed about 9 units/s with hero.face() and pose 'run' / 'idle'. Space: jump with gravity (velocity about 11, gravity about 28), pose 'fly' while airborne. KeyX: hero.attack() alternating punch and kick with a 0.3s cooldown; it damages enemies within about 2.4 units in front, knocks them back, with fx.sparks, fx.text and enemy.flash(). KeyZ: energy blast from hero.handPosition() along hero.forward() (aim at the nearest enemy if one is within 30 units), costs energy, 0.35s cooldown, pose 'blast' briefly. Energy recharges over time. When energy is full, the next KeyZ is an ULTIMATE: it spends all energy, calls fx.dome at the target (or 8 units ahead), fx.strike, and deals triple damage to every enemy within the dome radius. Call hud.setAbilities every frame with the melee and blast cooldowns. Also pointerdown on the canvas starts a run when not playing.
 6. Enemies: each has hp, a speed and a simple state machine (approach, wind up with a visible tell of at least 0.5s, strike, recover). imps and brutes use melee (attack('punch') then damage if still in range); drones and wyrms keep their distance and fire fx.blast with owner 'enemy'. The boss ('titan') has much more hp, uses hud.setBoss, and mixes at least two attacks, for example a ground slam (fx.shockwave + damage in a radius the player can leave or jump over) and a slow homing blast. Dead enemies: pose 'ko', fx.explosion, then world.remove after a moment. Spawn enemies at least 14 units from the hero.
 7. Hero: health 100, energy 100, with a 0.6s invulnerability after each hit (hero.flash(), pose 'hit' briefly, world.shake). Give the hero an aura with hero.setAura while playing. Keep everything inside the arena with world.clampToArena.
 8. Define window.__game = { getState, start, reset } before the first frame:
@@ -154,6 +163,12 @@ NOVA KIT API (exact; do not invent other methods):
    - start() begins a fresh run from any status: remove old enemies, fx.clear(), reset hero, score 0, inputs 0, status "playing", hud.screen(null).
    - reset() returns to "menu" with score 0 and inputs 0 and shows the menu screen.
    - The game opens in "menu" with hud.screen(title, [objective, controls, 'Press Space to start']). Space or Enter in "menu", "won" or "lost" calls start(). On win or loss show hud.screen with the result, the score and 'Press Space to play again'.
+VERSUS GAMES ONLY (when the spec's genre starts with "versus"; this replaces points 5, 6 and 7):
+   - Two fighters made with NOVA.createFighter, with clearly different colours and hair styles, placed at x = -4 and x = +4, z = 0, always turned to face each other with face(dx, 0). Use world.sideView(player, rival, dt) and hud.versus(...) every frame. Clamp both to x between -13 and 13.
+   - Player: KeyA / KeyD walk (speed 6, pose 'run', otherwise 'idle'), Space jumps (pose 'fly' in the air), KeyS held = block (pose 'block', blocked hits deal 20% damage, cannot attack while blocking), KeyX = punch (attack('punch'), reach 1.9, damage 7, cooldown 0.35s), KeyZ = kick (attack('kick'), reach 2.3, damage 11, cooldown 0.6s). A hit lands if the fighters are within reach along X when the strike extends (0.12s after the key), the attacker faces the target and the target is not in the air above it. Each landed hit: target.flash(), fx.sparks and fx.text at the target's chest, knockback of 0.8 units, world.shake(0.25), and the attacker gains 12 energy. When the player's energy reaches 100, the next KeyZ is a SPECIAL: pose 'blast', an fx.blast across the stage with fx.lightning, 28 damage unless blocked, energy back to 0.
+   - Rival AI: a state machine with a reaction delay. It walks into range, picks punch, kick or block at random, backs off sometimes, and uses the same damage numbers and its own energy and special. It must show a wind-up before each strike and must not attack during the first 2 seconds of a round. Make it beatable: it should attack about once per second, not constantly.
+   - Rounds: both start at 100 health with a 60 second timer. A round ends on a knockout (loser pose 'ko', winner pose 'victory', hud.banner('K.O.')) or when the timer hits 0 (higher health wins). Show hud.banner('ROUND 2') and reset positions and health after 2 seconds. First to 2 round wins takes the match: status "won" if the player did, otherwise "lost". score = total damage the player dealt.
+   - Give both fighters an aura with setAura in their own colour.
 9. Fairness: a player mashing random keys must survive at least 6 seconds from start(). The first wave is small and slow, nothing attacks during the first 3 seconds, and enemy damage is modest (8 to 15 per hit).
 10. Keep it under 380 lines. No TODOs, no unfinished functions. Guard against NaN (never normalise a zero vector without checking its length).
 11. Every character name and piece of text follows the spec. Original characters only: no real people, brands or existing fictional characters.`;

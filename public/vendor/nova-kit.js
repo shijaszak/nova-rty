@@ -18,6 +18,27 @@
     g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     _glow = new T.CanvasTexture(c); return _glow;
   }
+  var _rune = null;
+  function runeTexture() {
+    if (_rune) return _rune;
+    var c = document.createElement('canvas'); c.width = c.height = 256; var x = c.getContext('2d'); x.strokeStyle = '#fff'; x.fillStyle = '#fff'; x.translate(128, 128);
+    [[120, 5], [104, 2], [70, 3], [40, 2]].forEach(function (r) { x.lineWidth = r[1]; x.beginPath(); x.arc(0, 0, r[0], 0, 6.283); x.stroke(); });
+    for (var i = 0; i < 24; i++) { x.save(); x.rotate(i * 6.283 / 24); x.fillRect(-1.5, 106, 3, i % 2 ? 8 : 13); x.restore(); }
+    for (var k = 0; k < 8; k++) { x.save(); x.rotate(k * 6.283 / 8); x.beginPath(); x.moveTo(0, 74); x.lineTo(9, 96); x.lineTo(-9, 96); x.closePath(); x.fill(); x.restore(); }
+    x.lineWidth = 2; [0, 1].forEach(function (t) { x.beginPath(); for (var j = 0; j < 3; j++) { var a = t * 1.047 + j * 2.094; x[j ? 'lineTo' : 'moveTo'](Math.cos(a) * 70, Math.sin(a) * 70); } x.closePath(); x.stroke(); });
+    _rune = new T.CanvasTexture(c); return _rune;
+  }
+  // Floating name + health bar above a character: target.setHealth(0..1, 'NAME').
+  function addBar(root) {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 64; var tex = new T.CanvasTexture(c);
+    var sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthTest: false })); sp.visible = false; sp.renderOrder = 10; root.add(sp);
+    root.setHealth = function (frac, label) {
+      var s = root.scale.x || 1; sp.position.y = root.height / s + 0.5; sp.scale.set(2.3 / s, 0.58 / s, 1); sp.visible = frac > 0;
+      var x = c.getContext('2d'); x.clearRect(0, 0, 256, 64); x.font = '900 22px system-ui,sans-serif'; x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = '#0a0a12';
+      if (label) { x.strokeText(String(label), 128, 22); x.fillStyle = '#fff'; x.fillText(String(label), 128, 22); }
+      x.fillStyle = '#0a0a12'; x.fillRect(18, 34, 220, 20); x.fillStyle = '#3a1620'; x.fillRect(22, 38, 212, 12); x.fillStyle = '#ff4a4a'; x.fillRect(22, 38, 212 * Math.max(0, Math.min(1, frac)), 12); tex.needsUpdate = true; return root;
+    };
+  }
   var _ramp = null;
   function toonRamp() {
     if (_ramp) return _ramp;
@@ -46,9 +67,11 @@
     var mats = { skin: toon(o.skin || 0xf2c9a0), suit: toon(o.suit || 0xff7a1a), accent: toon(o.accent || 0x2456d6), hair: toon(o.hair || 0x15151c), dark: toon(0x14141c), eye: new T.MeshBasicMaterial({ color: o.eye || 0xffffff }) };
     var root = new T.Group(), rig = new T.Group(); root.add(rig);
     var body = new T.Group(); body.position.y = 0.95; rig.add(body);
-    var torso = outlined(new T.BoxGeometry(0.56 * bulk, 0.62, 0.32 * bulk), mats.suit); torso.position.y = 0.36; body.add(torso);
-    var chest = new T.Mesh(new T.BoxGeometry(0.4 * bulk, 0.26, 0.34 * bulk), mats.accent); chest.position.y = 0.5; body.add(chest);
-    var belt = new T.Mesh(new T.BoxGeometry(0.6 * bulk, 0.1, 0.36 * bulk), mats.accent); belt.position.y = 0.04; body.add(belt);
+    var torso = outlined(new T.CylinderGeometry(0.31 * bulk, 0.2 * bulk, 0.64, 12), mats.suit, 1.06); torso.scale.z = 0.62; torso.position.y = 0.36; body.add(torso);
+    var neck = new T.Mesh(new T.CylinderGeometry(0.07, 0.085, 0.14, 8), mats.skin); neck.position.y = 0.72; body.add(neck);
+    var chest = new T.Mesh(new T.BoxGeometry(0.34 * bulk, 0.2, 0.42 * bulk), mats.accent); chest.position.y = 0.5; body.add(chest);
+    var belt = new T.Mesh(new T.CylinderGeometry(0.225 * bulk, 0.225 * bulk, 0.1, 12), mats.accent); belt.scale.z = 0.7; belt.position.y = 0.06; body.add(belt);
+    var hipsM = outlined(new T.SphereGeometry(0.21 * bulk, 10, 8), mats.suit, 1.06); hipsM.scale.set(1, 0.7, 0.72); hipsM.position.y = -0.02; body.add(hipsM);
     var head = new T.Group(); head.position.y = 0.9; body.add(head);
     var skull = outlined(new T.SphereGeometry(0.21, 14, 10), mats.skin, 1.1); skull.scale.set(1, 1.08, 1); head.add(skull);
     [-1, 1].forEach(function (s) { var e = new T.Mesh(new T.BoxGeometry(0.07, 0.035, 0.02), mats.eye); e.position.set(0.08 * s, 0.02, 0.2); e.rotation.z = -0.25 * s; head.add(e); var b = new T.Mesh(new T.BoxGeometry(0.1, 0.025, 0.02), mats.dark); b.position.set(0.08 * s, 0.075, 0.2); b.rotation.z = -0.35 * s; head.add(b); });
@@ -66,18 +89,19 @@
     }
     function arm(side) {
       var a = new T.Group(); a.position.set(0.37 * bulk * side, 0.6, 0); body.add(a);
-      var up = outlined(new T.BoxGeometry(0.15 * bulk, 0.34, 0.15 * bulk), o.sleeves === false ? mats.skin : mats.suit); up.position.y = -0.16; a.add(up);
+      var up = outlined(new T.CapsuleGeometry(0.08 * bulk, 0.2, 4, 8), o.sleeves === false ? mats.skin : mats.suit); up.position.y = -0.16; a.add(up);
+      var shd = outlined(new T.SphereGeometry(0.115 * bulk, 8, 6), o.sleeves === false ? mats.skin : mats.suit, 1.1); a.add(shd);
       var fore = new T.Group(); fore.position.y = -0.34; a.add(fore);
-      var fa = outlined(new T.BoxGeometry(0.13 * bulk, 0.3, 0.13 * bulk), mats.skin); fa.position.y = -0.14; fore.add(fa);
+      var fa = outlined(new T.CapsuleGeometry(0.066 * bulk, 0.18, 4, 8), mats.skin); fa.position.y = -0.14; fore.add(fa);
       var gl = outlined(new T.SphereGeometry(0.095 * bulk, 8, 6), mats.accent, 1.12); gl.position.y = -0.33; fore.add(gl);
       if (o.spikes) { var s = outlined(new T.ConeGeometry(0.1 * bulk, 0.4, 5), mats.accent, 1.1); s.position.set(0.06 * side, 0.12, 0); s.rotation.z = -0.7 * side; a.add(s); }
       a.userData.fore = fore; a.userData.hand = gl; return a;
     }
     function leg(side) {
       var l = new T.Group(); l.position.set(0.16 * bulk * side, 0.95, 0); rig.add(l);
-      var th = outlined(new T.BoxGeometry(0.2 * bulk, 0.46, 0.22 * bulk), mats.suit); th.position.y = -0.22; l.add(th);
+      var th = outlined(new T.CapsuleGeometry(0.105 * bulk, 0.26, 4, 8), mats.suit); th.position.y = -0.22; l.add(th);
       var shin = new T.Group(); shin.position.y = -0.46; l.add(shin);
-      var sh = outlined(new T.BoxGeometry(0.17 * bulk, 0.4, 0.19 * bulk), mats.suit); sh.position.y = -0.19; shin.add(sh);
+      var sh = outlined(new T.CapsuleGeometry(0.088 * bulk, 0.24, 4, 8), mats.suit); sh.position.y = -0.19; shin.add(sh);
       var boot = outlined(new T.BoxGeometry(0.2 * bulk, 0.14, 0.34 * bulk), mats.accent); boot.position.set(0, -0.42, 0.06); shin.add(boot);
       l.userData.shin = shin; return l;
     }
@@ -123,6 +147,7 @@
       for (var i = 0; i < 3; i++) { var m = new T.Mesh(new T.ConeGeometry(0.75 + i * 0.2, 2.9 + i * 0.5, 9, 1, true), new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.11 - i * 0.025, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.position.y = 1.35 + i * 0.2; g.add(m); }
       var gl = NOVA.glow(color, 3.4 * pw); gl.position.set(0, 1.0, -0.5); gl.material.opacity = 0.2; g.add(gl);
       var parts = []; for (var j = 0; j < 16; j++) { var pp = NOVA.glow(color, 0.22); pp.userData.o = Math.random(); pp.userData.a = Math.random() * 6.28; pp.userData.r = 0.5 + Math.random() * 0.5; g.add(pp); parts.push(pp); }
+      var mc = new T.Mesh(new T.PlaneGeometry(4.6, 4.6), new T.MeshBasicMaterial({ map: runeTexture(), color: color, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); mc.rotation.x = -Math.PI / 2; mc.position.y = 0.07; mc.userData.circle = true; g.add(mc); g.userData.circle = mc;
       g.userData.parts = parts; g.scale.setScalar(pw); root.add(g); st.aura = g; return api;
     };
     api.update = function (dt) {
@@ -136,8 +161,9 @@
       if (root.userData.tail) root.userData.tail.rotation.set(0.5 + Math.sin(st.t * 3) * 0.2, Math.sin(st.t * 2.2) * 0.5, 0);
       if (root.userData.cape) root.userData.cape.rotation.x = 0.2 + Math.sin(st.t * 5) * 0.08 + (st.pose === 'run' || st.pose === 'fly' ? 0.6 : 0);
       if (st.flash > 0 || st._wasFlash) { var f = Math.max(0, st.flash); for (var mk in mats) if (mats[mk].emissive) mats[mk].emissive.setRGB(f, f, f); st._wasFlash = st.flash > 0; st.flash -= dt * 5; }
-      if (st.aura) { var au = st.aura, i2 = 0; au.children.forEach(function (m) { if (m.isMesh) { m.rotation.y += dt * (2 + i2); m.scale.x = m.scale.z = 1 + Math.sin(st.t * 18 + i2 * 2) * 0.08; m.scale.y = 1 + Math.sin(st.t * 14 + i2) * 0.07; i2++; } }); au.userData.parts.forEach(function (pp) { pp.userData.o = (pp.userData.o + dt * 0.9) % 1; pp.userData.a += dt * 2; pp.position.set(Math.cos(pp.userData.a) * pp.userData.r, pp.userData.o * 3, Math.sin(pp.userData.a) * pp.userData.r); pp.material.opacity = 1 - pp.userData.o; }); }
+      if (st.aura) { var au = st.aura, i2 = 0; au.userData.circle.rotation.z += dt * 0.9; au.userData.circle.position.y = 0.07 - root.position.y / (root.scale.y * au.scale.y || 1); au.children.forEach(function (m) { if (m.isMesh && !m.userData.circle) { m.rotation.y += dt * (2 + i2); m.scale.x = m.scale.z = 1 + Math.sin(st.t * 18 + i2 * 2) * 0.08; m.scale.y = 1 + Math.sin(st.t * 14 + i2) * 0.07; i2++; } }); au.userData.parts.forEach(function (pp) { pp.userData.o = (pp.userData.o + dt * 0.9) % 1; pp.userData.a += dt * 2; pp.position.set(Math.cos(pp.userData.a) * pp.userData.r, pp.userData.o * 3, Math.sin(pp.userData.a) * pp.userData.r); pp.material.opacity = 1 - pp.userData.o; }); }
     };
+    addBar(api);
     api.update(0.016);
     return api;
   };
@@ -181,6 +207,7 @@
       if (st.pose === 'ko') root.rotation.z = lerp(root.rotation.z, 1.4, Math.min(1, dt * 8));
       if (st.flash > 0 || st._wf) { var f = Math.max(0, st.flash); mats.a.emissive.setRGB(f, f, f); st._wf = st.flash > 0; st.flash -= dt * 5; }
     };
+    addBar(root);
     root.update(0.016);
     return root;
   };
@@ -193,7 +220,7 @@
     fx.burst = function (pos, color, size) { particle(pos, new T.Vector3(), color, size || 2, 0.25, 6); };
     fx.explosion = function (pos, color, size) {
       size = size || 3; particle(pos, new T.Vector3(), 0xffffff, size * 0.9, 0.18, size * 6); particle(pos, new T.Vector3(), color, size * 1.4, 0.45, size * 5);
-      fx.sparks(pos, color, 16, 11); fx.shockwave(new T.Vector3(pos.x, Math.max(0.06, pos.y * 0.2), pos.z), color, size * 1.6);
+      fx.sparks(pos, color, 16, 11); if (size >= 2) for (var li = 0; li < 3; li++) { var la = Math.random() * 6.28; fx.lightning(pos.clone(), new T.Vector3(pos.x + Math.cos(la) * size * 1.2, pos.y + (Math.random() - 0.2) * size, pos.z + Math.sin(la) * size * 1.2), color, 0.05); } fx.shockwave(new T.Vector3(pos.x, Math.max(0.06, pos.y * 0.2), pos.z), color, size * 1.6);
       var sh = new T.Mesh(new T.SphereGeometry(0.5, 14, 10), new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false })); sh.position.copy(pos); scene.add(sh); rings.push({ m: sh, life: 0.35, max: 0.35, to: size * 1.6, sphere: true });
       if (world) world.shake(Math.min(0.9, size * 0.14));
     };
@@ -213,6 +240,21 @@
       g.position.copy(from).addScaledVector(d, 0.5); g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize());
       var a = NOVA.glow(color, (width || 0.35) * 9), b = NOVA.glow(color, (width || 0.35) * 12); a.position.copy(from); b.position.copy(to); scene.add(a); scene.add(b); scene.add(g);
       beams.push({ g: g, a: a, b: b, life: life || 0.25, max: life || 0.25 }); if (world) world.shake(0.25);
+    };
+    fx.lightning = function (from, to, color, width) {
+      var g = new T.Group(), n = 8, len = from.distanceTo(to), prev = from.clone(), w = width || 0.09;
+      for (var i = 1; i <= n; i++) { var p = from.clone().lerp(to, i / n); if (i < n) { p.x += (Math.random() - 0.5) * len * 0.16; p.y += (Math.random() - 0.5) * len * 0.16; p.z += (Math.random() - 0.5) * len * 0.16; }
+        var d = new T.Vector3().subVectors(p, prev), l = d.length(); if (l > 0.01) { [[1, 0xffffff, 1], [3.2, color, 0.45]].forEach(function (L) { var m = new T.Mesh(new T.CylinderGeometry(w * L[0], w * L[0], l, 5, 1, true), new T.MeshBasicMaterial({ color: L[1], transparent: true, opacity: L[2], blending: T.AdditiveBlending, depthWrite: false })); m.position.copy(prev).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.clone().normalize()); g.add(m); }); }
+        prev = p; }
+      var a = NOVA.glow(color, w * 22), b = NOVA.glow(color, w * 30); a.position.copy(from); b.position.copy(to); scene.add(a); scene.add(b); scene.add(g); beams.push({ g: g, a: a, b: b, life: 0.16, max: 0.16 });
+    };
+    // Lightning from the sky onto a point, with an impact.
+    fx.strike = function (pos, color) { var top = new T.Vector3(pos.x + (Math.random() - 0.5) * 10, 46, pos.z + (Math.random() - 0.5) * 10); fx.lightning(top, pos, color || 0xbfe6ff, 0.16); fx.burst(pos, color || 0xbfe6ff, 3); fx.shockwave(new T.Vector3(pos.x, 0.06, pos.z), color || 0xbfe6ff, 3.5); if (world) world.shake(0.3); };
+    // A huge expanding energy sphere. Visual only: the game applies damage to anything within the radius.
+    fx.dome = function (pos, color, radius, life) {
+      var m = new T.Mesh(new T.SphereGeometry(1, 28, 18), new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.position.copy(pos); scene.add(m); rings.push({ m: m, life: life || 0.9, max: life || 0.9, to: radius || 8, sphere: true });
+      particle(pos, new T.Vector3(), 0xffffff, radius * 0.8, life || 0.9, radius * 2.2); for (var i = 0; i < 5; i++) { var a = Math.random() * 6.28; fx.lightning(pos.clone(), new T.Vector3(pos.x + Math.cos(a) * radius, pos.y + Math.random() * radius * 0.6, pos.z + Math.sin(a) * radius), color, 0.07); }
+      fx.shockwave(new T.Vector3(pos.x, 0.06, pos.z), color, radius * 1.3); if (world) world.shake(0.8);
     };
     fx.text = function (pos, str, color) {
       var c = document.createElement('canvas'); c.width = 256; c.height = 96; var x = c.getContext('2d'); x.font = '900 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#0a0a12'; x.strokeText(String(str), 128, 48); x.fillStyle = color || '#ffe14a'; x.fillText(String(str), 128, 48);
@@ -254,6 +296,9 @@
     var info = el('position:absolute;right:3%;top:4%;text-align:right;font-weight:800;font-size:clamp(11px,1.9vw,18px);letter-spacing:.06em;line-height:1.35');
     var banner = el('position:absolute;left:0;right:0;top:32%;text-align:center;font-weight:900;font-style:italic;font-size:clamp(22px,6vw,64px);letter-spacing:.06em;opacity:0;transition:opacity .25s,transform .25s;transform:scale(1.3);color:#ffe14a');
     var screen = el('position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse at center,rgba(6,6,14,.35),rgba(6,6,14,.82));padding:4%');
+    var abil = el('position:absolute;left:3%;bottom:5%;display:flex;gap:10px');
+    var vs = el('position:absolute;left:3%;right:3%;top:4%;display:none;align-items:flex-start;gap:2%');
+    vs.innerHTML = ['left', 'right'].map(function (sd) { return '<div style="flex:1;transform:skewX(' + (sd === 'left' ? -14 : 14) + 'deg)"><div style="height:clamp(12px,2.4vw,24px);background:rgba(8,8,16,.8);border:2px solid #fff;box-shadow:0 0 0 2px #0a0a12;display:flex;justify-content:' + (sd === 'left' ? 'flex-end' : 'flex-start') + '"><div data-f style="height:100%;width:100%;background:linear-gradient(' + (sd === 'left' ? 270 : 90) + 'deg,#ffe14a,#ff7a1a);transition:width .15s"></div></div><div style="height:6px;margin-top:3px;background:rgba(8,8,16,.8);border:1px solid #fff;display:flex;justify-content:' + (sd === 'left' ? 'flex-end' : 'flex-start') + '"><div data-e style="height:100%;width:0;background:#39b8ff"></div></div><div data-n style="transform:skewX(' + (sd === 'left' ? 14 : -14) + 'deg);text-align:' + sd + ';font-weight:900;font-size:clamp(11px,2vw,19px);letter-spacing:.1em;margin-top:3px"></div></div>'; }).join('<div style="width:14%;text-align:center"><div data-t style="font-weight:900;font-size:clamp(20px,4.6vw,46px);line-height:1"></div><div data-r style="font-weight:800;font-size:clamp(9px,1.5vw,14px);letter-spacing:.14em"></div></div>');
     var bannerTimer = null;
     var hud = { root: root };
     hud.setBars = function (o) { if (o.health !== undefined) hp.fill.style.width = Math.max(0, Math.min(1, o.health)) * 100 + '%'; if (o.energy !== undefined) en.fill.style.width = Math.max(0, Math.min(1, o.energy)) * 100 + '%'; if (o.healthLabel) hp.lab.textContent = o.healthLabel; if (o.energyLabel) en.lab.textContent = o.energyLabel; };
@@ -267,7 +312,21 @@
       var safe = function (s) { return String(s).replace(/</g, '&lt;'); };
       screen.innerHTML = '<div style="font-weight:900;font-style:italic;font-size:clamp(26px,7vw,76px);letter-spacing:.04em;color:' + (color || '#ffe14a') + ';line-height:1.05">' + safe(title) + '</div>' + (lines || []).map(function (l, i) { return '<div style="margin-top:' + (i === 0 ? '18px' : '8px') + ';font-weight:700;font-size:clamp(12px,2.2vw,20px);max-width:760px">' + safe(l) + '</div>'; }).join('');
     };
-    hud.showBars = function (on) { hp.w.style.display = en.w.style.display = info.style.display = on ? 'block' : 'none'; if (!on) boss.style.display = 'none'; };
+    var vsOn = false;
+    hud.showBars = function (on) { hp.w.style.display = en.w.style.display = info.style.display = on && !vsOn ? 'block' : 'none'; abil.style.display = on ? 'flex' : 'none'; vs.style.display = on && vsOn ? 'flex' : 'none'; if (!on) boss.style.display = 'none'; };
+    // Bottom-left ability icons: hud.setAbilities([{ key: 'X', name: 'COMBO', cooldown: 0..1 }, ...]) every frame.
+    hud.setAbilities = function (list) {
+      if (abil.children.length !== list.length) { abil.innerHTML = list.map(function () { return '<div style="position:relative;width:clamp(34px,5.4vw,56px);height:clamp(34px,5.4vw,56px);background:rgba(8,8,16,.8);border:2px solid #fff;box-shadow:0 0 0 2px #0a0a12;border-radius:8px;overflow:hidden;text-align:center"><div style="font-weight:900;font-size:clamp(14px,2.6vw,26px);line-height:1.5"></div><div style="position:absolute;left:0;right:0;bottom:1px;font-weight:800;font-size:clamp(6px,0.95vw,10px);letter-spacing:.06em"></div><div style="position:absolute;left:0;right:0;bottom:0;height:0;background:rgba(10,10,18,.78)"></div></div>'; }).join(''); }
+      list.forEach(function (a, i) { var b = abil.children[i]; b.children[0].textContent = a.key; b.children[1].textContent = a.name; b.children[2].style.height = Math.max(0, Math.min(1, a.cooldown || 0)) * 100 + '%'; b.style.borderColor = a.cooldown > 0 ? '#777' : (a.color || '#fff'); });
+    };
+    // Fighting-game top bar: hud.versus({ left: {name, health, energy}, right: {name, health, energy}, timer: 60, round: 'ROUND 1' }) every frame. hud.versus(null) hides it.
+    hud.versus = function (o) {
+      if (!o) { vsOn = false; vs.style.display = 'none'; return; }
+      if (!vsOn) { vsOn = true; if (screen.style.display === 'none') hud.showBars(true); }
+      var f = vs.querySelectorAll('[data-f]'), e = vs.querySelectorAll('[data-e]'), n = vs.querySelectorAll('[data-n]'), c = function (v) { return Math.max(0, Math.min(1, v || 0)) * 100 + '%'; };
+      f[0].style.width = c(o.left.health); f[1].style.width = c(o.right.health); e[0].style.width = c(o.left.energy); e[1].style.width = c(o.right.energy); n[0].textContent = o.left.name || ''; n[1].textContent = o.right.name || '';
+      vs.querySelector('[data-t]').textContent = o.timer === undefined ? '' : Math.max(0, Math.ceil(o.timer)); vs.querySelector('[data-r]').textContent = o.round || '';
+    };
     return hud;
   }
 
@@ -301,8 +360,12 @@
     var sun = new T.DirectionalLight(th.sun, 1.9); sun.position.set(-30, 60, 25); scene.add(sun);
     var sunGlow = NOVA.glow(th.sun, 150); sunGlow.position.set(-220, 210, -380); sunGlow.material.fog = false; scene.add(sunGlow);
     // ground
-    var ground = new T.Mesh(new T.CircleGeometry(radius * 6, 72), toon(th.ground)); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    var pad = new T.Mesh(new T.CircleGeometry(radius, 72), toon(th.ground2)); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.02; scene.add(pad);
+    function groundTex(base, dark, rep) { var cv = document.createElement('canvas'); cv.width = cv.height = 512; var x = cv.getContext('2d'); var cb = new T.Color(base), cd = new T.Color(dark); x.fillStyle = '#' + cb.getHexString(); x.fillRect(0, 0, 512, 512);
+      for (var i = 0; i < 520; i++) { var cc = rand() < 0.5 ? cd : cb.clone().multiplyScalar(1.18); x.fillStyle = 'rgba(' + Math.round(cc.r * 255) + ',' + Math.round(cc.g * 255) + ',' + Math.round(cc.b * 255) + ',' + (0.1 + rand() * 0.22) + ')'; x.beginPath(); x.ellipse(rand() * 512, rand() * 512, 6 + rand() * 46, 4 + rand() * 26, rand() * 3, 0, 6.283); x.fill(); }
+      x.strokeStyle = 'rgba(0,0,0,0.28)'; for (var k = 0; k < 26; k++) { x.lineWidth = 1 + rand() * 2.5; x.beginPath(); var px = rand() * 512, py = rand() * 512; x.moveTo(px, py); for (var j = 0; j < 5; j++) { px += (rand() - 0.5) * 120; py += (rand() - 0.5) * 120; x.lineTo(px, py); } x.stroke(); }
+      var t = new T.CanvasTexture(cv); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep, rep); return new T.MeshToonMaterial({ map: t, gradientMap: toonRamp() }); }
+    var ground = new T.Mesh(new T.CircleGeometry(radius * 6, 72), groundTex(th.ground, th.ground2, 16)); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    var pad = new T.Mesh(new T.CircleGeometry(radius, 72), groundTex(th.ground2, th.rock, 4)); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.02; scene.add(pad);
     var ring = new T.Mesh(new T.RingGeometry(radius - 0.35, radius, 96), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: T.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.04; scene.add(ring);
     for (var cr = 0; cr < 26; cr++) { var ck = new T.Mesh(new T.PlaneGeometry(0.25 + rand() * 0.3, 3 + rand() * 9), new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16 })); var ang = rand() * 6.28, rr = rand() * radius * 0.92; ck.rotation.x = -Math.PI / 2; ck.rotation.z = rand() * 3.14; ck.position.set(Math.cos(ang) * rr, 0.05, Math.sin(ang) * rr); scene.add(ck); }
     // scenery outside the arena
@@ -327,10 +390,16 @@
       camera.position.copy(camPos); if (shake > 0.001) camera.position.add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake));
       camera.lookAt(look);
     };
+    // Fighting-game camera: looks side-on at two fighters who move along the X axis at z = 0.
+    world.sideView = function (a, b, dt) {
+      var ax = a.position.x, bx = b.position.x, mid = (ax + bx) / 2, sep = Math.abs(ax - bx), dist = Math.max(7.5, sep * 0.95 + 4.5), top = Math.max(a.position.y, b.position.y);
+      tmp.set(mid, 2.1 + top * 0.35, dist); camPos.lerp(tmp, Math.min(1, dt * 6)); look.set(mid, 1.25 + top * 0.3, 0);
+      camera.position.copy(camPos); if (shake > 0.001) camera.position.add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0)); camera.lookAt(look);
+    };
     // Screen-relative move direction when using world.follow with a focus target (lock-on camera).
     world.cameraBasis = function () { var fw = new T.Vector3(); camera.getWorldDirection(fw); fw.y = 0; fw.normalize(); return { forward: fw, right: new T.Vector3(-fw.z, 0, fw.x) }; };
     world.clampToArena = function (v, margin) { var r = radius - (margin || 1), l = Math.sqrt(v.x * v.x + v.z * v.z); if (l > r) { v.x *= r / l; v.z *= r / l; } if (v.y < 0) v.y = 0; return v; };
-    world.update = function (dt) { time += dt; shake = Math.max(0, shake - dt * 2.4); world.fx.update(dt); floaters.forEach(function (fl2) { fl2.position.y = fl2.userData.y + Math.sin(time * 0.6 + fl2.userData.p) * 1.5; fl2.rotation.y += dt * 0.1; }); clouds.forEach(function (g2) { g2.position.x += dt * 2; if (g2.position.x > 380) g2.position.x = -380; }); };
+    world.update = function (dt) { time += dt; if ((world.theme === 'storm' || world.theme === 'lava') && Math.random() < dt * 0.45) { var la2 = Math.random() * 6.28, lr = radius * (1.3 + Math.random() * 1.6); world.fx.strike(new T.Vector3(Math.cos(la2) * lr, 0, Math.sin(la2) * lr), world.theme === 'lava' ? 0xffb070 : 0xcdbbff); } shake = Math.max(0, shake - dt * 2.4); world.fx.update(dt); floaters.forEach(function (fl2) { fl2.position.y = fl2.userData.y + Math.sin(time * 0.6 + fl2.userData.p) * 1.5; fl2.rotation.y += dt * 0.1; }); clouds.forEach(function (g2) { g2.position.x += dt * 2; if (g2.position.x > 380) g2.position.x = -380; }); };
     world.render = function () { renderer.render(scene, camera); };
     world.remove = function (obj) { if (obj && obj.parent) obj.parent.remove(obj); };
     return world;
