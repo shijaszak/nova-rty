@@ -40,7 +40,7 @@ Design for that:
 - Enemy types available: "imp" (small, fast), "brute" (big, slow, hits hard), "drone" (floating, shoots), "wyrm" (flying serpent), "titan" (the boss). Name them with your own original names.
 - Arena themes available: wasteland, emerald, storm, snow, lava, space. Pick the one that fits and say it in the description.
 - The hero has health and energy. Blasts cost energy, which recharges. A run can be lost (health reaches zero) and won.
-- Describe the hero's look in "entities": suit colour, hair colour and style (spikes, tail, crest), aura colour. Original character, original name.
+- Describe the hero's look in "entities": suit colour, hair colour and style (spikes, tail, crest), aura colour. Original character, original name. The look must be your own: never reproduce the signature outfit, hair and colour combination of a character from an existing anime, game, film or comic, even if the request describes or names one. If the request does, change the colours and hairstyle to something distinct and say so in "originalityNote".
 - Controls for battle, duel and hunt, exactly these 7 (this overrides the limit of 4 above): KeyW, KeyA, KeyS, KeyD to move, Space to jump, KeyX for a melee combo, KeyZ for an energy blast. List Space as "Jump".
 - Put the structure name (battle, duel, hunt or versus) as the first word of "genre".
 - Keep it winnable in about 90 seconds.`;

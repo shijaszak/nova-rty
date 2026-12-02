@@ -30,8 +30,8 @@ const GENRES: { name: string; hint: string; prompt: string }[] = [
 ];
 
 const ACTIONS: { name: string; hint: string; prompt: string }[] = [
-  { name: 'Versus fighter', hint: 'one-on-one, 3 rounds', prompt: 'A 3D versus fighting game seen from the side: a spiky-haired karate fighter in a red gi with a fire aura faces a masked rival in midnight blue with a lightning aura, on a storm arena, best of three rounds with punches, kicks, blocks and a special move' },
-  { name: 'Energy battle', hint: 'waves, then a boss', prompt: 'A 3D energy-battle action game: a spiky-haired martial artist in an orange suit with a golden aura fights waves of purple imps and brutes on a wasteland arena, firing blue energy blasts, then faces a towering horned titan' },
+  { name: 'Versus fighter', hint: 'one-on-one, 3 rounds', prompt: 'A 3D versus fighting game seen from the side: a silver-crested street fighter in a teal jacket with a white aura faces a masked rival in midnight violet with a lightning aura, on a storm arena, best of three rounds with punches, kicks, blocks and a special move' },
+  { name: 'Energy battle', hint: 'waves, then a boss', prompt: 'A 3D energy-battle action game: a silver-crested fighter in a teal jacket with a white aura fights waves of imps and brutes on a wasteland arena, firing green energy blasts, then faces a towering horned titan' },
   { name: 'Boss duel', hint: 'one giant enemy', prompt: 'A 3D boss duel: a warrior with a crimson cape and a cyan aura fights one colossal storm titan under a purple sky, dodging ground slams and homing blasts and answering with punches and energy blasts' },
   { name: 'Monster hunt', hint: 'relics and creatures', prompt: 'A 3D monster hunt: a young fighter with a green aura crosses an emerald arena collecting five energy relics while flying wyrms and drones attack, then defeats the guardian brute to win' },
 ];

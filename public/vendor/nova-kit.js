@@ -64,7 +64,7 @@
   NOVA.createFighter = function (o) {
     o = o || {};
     var bulk = o.bulk || 1, scale = o.scale || 1;
-    var mats = { skin: toon(o.skin || 0xf2c9a0), suit: toon(o.suit || 0xff7a1a), accent: toon(o.accent || 0x2456d6), hair: toon(o.hair || 0x15151c), dark: toon(0x14141c), eye: new T.MeshBasicMaterial({ color: o.eye || 0xffffff }) };
+    var mats = { skin: toon(o.skin || 0xd9a57c), suit: toon(o.suit || 0x1f8a8a), accent: toon(o.accent || 0xf4f1e6), hair: toon(o.hair || 0xc9ced9), dark: toon(0x14141c), eye: new T.MeshBasicMaterial({ color: o.eye || 0xffffff }) };
     var root = new T.Group(), rig = new T.Group(); root.add(rig);
     var body = new T.Group(); body.position.y = 0.95; rig.add(body);
     var torso = outlined(new T.CylinderGeometry(0.31 * bulk, 0.2 * bulk, 0.64, 12), mats.suit, 1.06); torso.scale.z = 0.62; torso.position.y = 0.36; body.add(torso);
@@ -72,10 +72,21 @@
     var chest = new T.Mesh(new T.BoxGeometry(0.34 * bulk, 0.2, 0.42 * bulk), mats.accent); chest.position.y = 0.5; body.add(chest);
     var belt = new T.Mesh(new T.CylinderGeometry(0.225 * bulk, 0.225 * bulk, 0.1, 12), mats.accent); belt.scale.z = 0.7; belt.position.y = 0.06; body.add(belt);
     var hipsM = outlined(new T.SphereGeometry(0.21 * bulk, 10, 8), mats.suit, 1.06); hipsM.scale.set(1, 0.7, 0.72); hipsM.position.y = -0.02; body.add(hipsM);
+    var emblem = new T.Mesh(new T.TorusGeometry(0.055, 0.016, 6, 14), new T.MeshBasicMaterial({ color: 0xffffff })); emblem.position.set(0, 0.5, 0.215 * bulk); body.add(emblem);
+    var sash = new T.Mesh(new T.BoxGeometry(0.07, 0.3, 0.03), mats.accent); sash.position.set(0.12 * bulk, -0.1, 0.16 * bulk); sash.rotation.z = 0.12; body.add(sash);
+    var collar = new T.Mesh(new T.TorusGeometry(0.11, 0.03, 6, 12), mats.accent); collar.rotation.x = 1.57; collar.position.y = 0.68; body.add(collar);
     var head = new T.Group(); head.position.y = 0.9; body.add(head);
     var skull = outlined(new T.SphereGeometry(0.21, 14, 10), mats.skin, 1.1); skull.scale.set(1, 1.08, 1); head.add(skull);
-    [-1, 1].forEach(function (s) { var e = new T.Mesh(new T.BoxGeometry(0.07, 0.035, 0.02), mats.eye); e.position.set(0.08 * s, 0.02, 0.2); e.rotation.z = -0.25 * s; head.add(e); var b = new T.Mesh(new T.BoxGeometry(0.1, 0.025, 0.02), mats.dark); b.position.set(0.08 * s, 0.075, 0.2); b.rotation.z = -0.35 * s; head.add(b); });
-    var style = o.hairStyle || 'spikes';
+    var pupilM = new T.MeshBasicMaterial({ color: o.pupil || 0x1a1a24 });
+    [-1, 1].forEach(function (sd) {
+      var e = new T.Mesh(new T.SphereGeometry(0.052, 10, 8), mats.eye); e.scale.set(1.15, 0.8, 0.35); e.position.set(0.085 * sd, 0.025, 0.185); e.rotation.z = -0.18 * sd; head.add(e);
+      var pu = new T.Mesh(new T.SphereGeometry(0.026, 8, 6), pupilM); pu.scale.set(1, 1.1, 0.4); pu.position.set(0.08 * sd, 0.02, 0.204); head.add(pu);
+      var b = new T.Mesh(new T.BoxGeometry(0.115, 0.028, 0.03), mats.hair); b.position.set(0.085 * sd, 0.085, 0.19); b.rotation.z = -0.42 * sd; head.add(b);
+      var ear = new T.Mesh(new T.SphereGeometry(0.045, 6, 6), mats.skin); ear.scale.set(0.5, 1, 0.8); ear.position.set(0.21 * sd, 0.0, 0); head.add(ear);
+    });
+    var mouth = new T.Mesh(new T.BoxGeometry(0.07, 0.014, 0.02), mats.dark); mouth.position.set(0, -0.095, 0.195); head.add(mouth);
+    var nose = new T.Mesh(new T.ConeGeometry(0.018, 0.05, 4), mats.skin); nose.rotation.x = 1.57; nose.position.set(0, -0.03, 0.215); head.add(nose);
+    var style = o.hairStyle || 'crest';
     if (style === 'spikes') {
       var sp = [[0, 0.3, 0, 0, 0], [0.13, 0.26, 0, 0, -0.5], [-0.13, 0.26, 0, 0, 0.5], [0, 0.24, -0.14, -0.6, 0], [0.1, 0.2, -0.12, -0.5, -0.5], [-0.1, 0.2, -0.12, -0.5, 0.5], [0, 0.26, 0.1, 0.5, 0], [0.19, 0.14, -0.04, -0.2, -1.0], [-0.19, 0.14, -0.04, -0.2, 1.0]];
       sp.forEach(function (p) { var c = outlined(new T.ConeGeometry(0.085, 0.34, 5), mats.hair, 1.12); c.position.set(p[0], p[1], p[2]); c.rotation.set(p[3], 0, p[4]); head.add(c); });
@@ -94,6 +105,7 @@
       var fore = new T.Group(); fore.position.y = -0.34; a.add(fore);
       var fa = outlined(new T.CapsuleGeometry(0.066 * bulk, 0.18, 4, 8), mats.skin); fa.position.y = -0.14; fore.add(fa);
       var gl = outlined(new T.SphereGeometry(0.095 * bulk, 8, 6), mats.accent, 1.12); gl.position.y = -0.33; fore.add(gl);
+      var wb = new T.Mesh(new T.CylinderGeometry(0.078 * bulk, 0.078 * bulk, 0.09, 8), mats.accent); wb.position.y = -0.22; fore.add(wb);
       if (o.spikes) { var s = outlined(new T.ConeGeometry(0.1 * bulk, 0.4, 5), mats.accent, 1.1); s.position.set(0.06 * side, 0.12, 0); s.rotation.z = -0.7 * side; a.add(s); }
       a.userData.fore = fore; a.userData.hand = gl; return a;
     }
@@ -103,6 +115,7 @@
       var shin = new T.Group(); shin.position.y = -0.46; l.add(shin);
       var sh = outlined(new T.CapsuleGeometry(0.088 * bulk, 0.24, 4, 8), mats.suit); sh.position.y = -0.19; shin.add(sh);
       var boot = outlined(new T.BoxGeometry(0.2 * bulk, 0.14, 0.34 * bulk), mats.accent); boot.position.set(0, -0.42, 0.06); shin.add(boot);
+      var cuff = new T.Mesh(new T.CylinderGeometry(0.105 * bulk, 0.1 * bulk, 0.1, 8), mats.accent); cuff.position.y = -0.3; shin.add(cuff);
       l.userData.shin = shin; return l;
     }
     var aL = arm(-1), aR = arm(1), lL = leg(-1), lR = leg(1);
