@@ -85,7 +85,7 @@ export async function designGame(prompt: string, parent?: { spec: GameSpec }, sa
       { role: 'system', content: DESIGNER_SYSTEM },
       { role: 'user', content: user },
     ],
-    { json: true, temperature: 0.8, maxTokens: 3000, timeoutMs: 45_000 },
+    { json: true, temperature: 0.8, maxTokens: 3000, timeoutMs: 25_000 },
   );
   const spec = cleanSpec(parseJson<Partial<GameSpec>>(out.text));
   spec.dimension = dim;

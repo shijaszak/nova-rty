@@ -102,7 +102,7 @@ export async function screenPromptModel(prompt: string): Promise<Verdict> {
         { role: 'system', content: CLASSIFIER_SYSTEM },
         { role: 'user', content: `Game request:\n"""${prompt}"""` },
       ],
-      { json: true, temperature: 0, maxTokens: 1000, timeoutMs: 30_000 },
+      { json: true, temperature: 0, maxTokens: 1000, timeoutMs: 12_000 },
     );
     const v = parseJson<{ allow?: unknown; category?: unknown; reason?: unknown }>(out.text);
     if (typeof v.allow !== 'boolean') throw new Error('classifier returned no decision');

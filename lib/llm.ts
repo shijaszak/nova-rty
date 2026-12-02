@@ -21,12 +21,11 @@ export function providers(): Provider[] {
     list.push({ name: 'custom', baseUrl: e.LLM_BASE_URL.replace(/\/$/, ''), key: e.LLM_API_KEY, model: e.LLM_MODEL });
   }
   if (e.GEMINI_API_KEY) {
-    list.push({
-      name: 'gemini',
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
-      key: e.GEMINI_API_KEY,
-      model: e.GEMINI_MODEL || 'gemini-2.5-flash',
-    });
+    // Free-tier models are often overloaded, so several are listed and tried in order.
+    const models = (e.GEMINI_MODEL || 'gemini-3.8-flash,gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-3.5-flash-lite').split(',').map((m) => m.trim()).filter(Boolean);
+    for (const model of models) {
+      list.push({ name: 'gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', key: e.GEMINI_API_KEY, model });
+    }
   }
   if (e.GROQ_API_KEY) {
     list.push({
@@ -78,7 +77,11 @@ export async function chat(
   const list = providers();
   if (list.length === 0) throw new NoModelError();
   const failures: string[] = [];
-  for (const p of list) {
+  // Two passes over the provider list: free tiers often answer on a second try after a 503.
+  const attempts = [...list, ...list.filter((x) => x.baseUrl !== 'cli')];
+  for (let n = 0; n < attempts.length; n++) {
+    const p = attempts[n];
+    if (n === list.length) await new Promise((r) => setTimeout(r, 2500));
     try {
       if (p.baseUrl === 'cli') {
         const text = await runClaudeCli(messages, p.model, opts.timeoutMs ?? 240_000);
@@ -99,7 +102,7 @@ export async function chat(
       });
       if (!res.ok) {
         const t = await res.text();
-        failures.push(`${p.name} ${res.status}: ${t.slice(0, 200)}`);
+        failures.push(`${p.name}/${p.model} ${res.status}: ${t.replace(/\s+/g, ' ').slice(0, 120)}`);
         continue;
       }
       const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };

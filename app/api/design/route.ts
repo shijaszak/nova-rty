@@ -6,7 +6,7 @@ import { checkSig, fail, failFrom, rateLimited } from '@/lib/server.ts';
 import type { GameSpec } from '@/lib/types.ts';
 import { providers } from '@/lib/llm.ts';
 
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 // Step 1 of the loop: guardrail the prompt, recall memory, design the game.
 export async function POST(req: Request) {
