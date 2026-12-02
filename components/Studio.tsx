@@ -20,6 +20,15 @@ type Row = {
 
 type Phase = 'idle' | 'running' | 'passed' | 'failed' | 'blocked' | 'stopped';
 
+const GENRES: { name: string; hint: string; prompt: string }[] = [
+  { name: 'Endless runner', hint: 'jump and duck', prompt: 'An endless runner: a courier fox sprints across city rooftops at dusk, jumping gaps and ducking under laundry lines, with the pace slowly rising' },
+  { name: 'Brick breaker', hint: 'paddle and ball', prompt: 'A brick breaker: bounce a glowing seed off a leaf paddle to clear rows of ice crystals, with a few crystals that drop helpful power-ups' },
+  { name: 'Grow-as-you-eat', hint: 'snake style', prompt: 'A grow-as-you-eat game: a paper dragon winds around a lantern festival eating fireflies and getting longer, and must not bite its own tail or hit the walls' },
+  { name: 'Space shooter', hint: 'dodge and fire', prompt: 'A space shooter: a small repair drone strafes left and right firing bolts at waves of drifting junk robots that speed up over time' },
+  { name: 'Tap to fly', hint: 'one button', prompt: 'A one-button tap-to-fly game: a kite rises with each press and sinks when released, threading through gaps between monsoon clouds' },
+  { name: 'Platformer', hint: 'run and jump', prompt: 'A single-screen platformer: a young mountaineer jumps between moving ledges to collect five flags while avoiding rolling snowballs' },
+];
+
 const EXAMPLES = [
   'A lighthouse keeper catches falling stars in a lantern while dodging storm clouds',
   'A paper boat steers down a rainy street gutter, collecting leaves and avoiding drains',
@@ -52,6 +61,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
   const [parent, setParent] = useState<PublishedGame | null>(null);
   const [parentError, setParentError] = useState<string | null>(null);
   const [needsClick, setNeedsClick] = useState(false);
+  const [turns, setTurns] = useState<string[]>([]);
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -95,9 +105,19 @@ export default function Studio({ remixId }: { remixId: string | null }) {
     if (!text || phase === 'running') return;
     const ac = new AbortController();
     abortRef.current = ac;
-    logRef.current = [];
+    // If a build already passed in this session, this prompt is a change request on it.
+    const base = build && spec ? { spec, code: build.code, sig: build.sig, report: build.report, model: build.model } : null;
+    const restore = () => {
+      if (!base) return;
+      setSpec(base.spec);
+      setBuild({ code: base.code, sig: base.sig, report: base.report, model: base.model });
+      if (frameRef.current) frameRef.current.srcdoc = buildSrcdoc(base.code);
+      setNeedsClick(true);
+      upsert({ id: 'kept', kind: 'playtest', title: 'Kept your previous version', status: 'ok', detail: 'The change did not produce a working game, so the last version that passed is still loaded.' });
+    };
+    if (!base) logRef.current = [];
     setRows([]);
-    setSpec(null);
+    if (!base) setSpec(null);
     setBuild(null);
     setPublished(null);
     setPublishError(null);
@@ -110,14 +130,14 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       // 1. Guardrail + memory + design
       upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: screening the prompt', status: 'running' });
       type DesignRes = { ok: boolean; error?: string; blocked?: boolean; verdict?: { category: string; reason: string; layer: string }; spec?: GameSpec; lessons?: Lesson[]; model?: string };
-      const d = await postJson<DesignRes>('/api/design', { prompt: text, parentId }, ac.signal);
+      const d = await postJson<DesignRes>('/api/design', { prompt: text, parentId, base: base ? { spec: base.spec, code: base.code, sig: base.sig } : undefined }, ac.signal);
       if (!d.data.ok || !d.data.spec) {
         if (d.data.blocked) {
           upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: prompt blocked', status: 'fail', detail: `${d.data.verdict?.reason ?? d.data.error} (category: ${d.data.verdict?.category}, checked by: ${d.data.verdict?.layer})` });
-          setPhase('blocked');
+          setPhase(base ? 'passed' : 'blocked'); restore();
         } else {
           upsert({ id: 'guard', kind: 'guardrail', title: 'Could not start', status: 'fail', detail: d.data.error });
-          setPhase('failed');
+          setPhase(base ? 'passed' : 'failed'); restore();
         }
         return;
       }
@@ -140,10 +160,10 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       // 2. Code + static verification loop (server side)
       upsert({ id: 'code', kind: 'code', title: 'Programmer: writing the game, then static verification', status: 'running', detail: 'This is the slow step, usually 20 to 60 seconds.' });
       type CodeRes = { ok: boolean; error?: string; code?: string; sig?: string; notes?: string[]; attempts?: number; model?: string };
-      const c = await postJson<CodeRes>('/api/code', { spec: s, parentId }, ac.signal);
+      const c = await postJson<CodeRes>('/api/code', { spec: s, parentId, base: base ? { code: base.code, sig: base.sig } : undefined }, ac.signal);
       if (!c.data.ok || !c.data.code || !c.data.sig) {
         upsert({ id: 'code', kind: 'code', title: 'Programmer: no runnable code', status: 'fail', detail: c.data.error, list: c.data.notes });
-        setPhase('failed');
+        setPhase(base ? 'passed' : 'failed'); restore();
         return;
       }
       let code = c.data.code;
@@ -170,13 +190,15 @@ export default function Studio({ remixId }: { remixId: string | null }) {
           setBuild({ code, sig, report, model });
           if (frameRef.current) frameRef.current.srcdoc = buildSrcdoc(code);
           setNeedsClick(true);
+          setTurns((t) => [...t, text]);
+          setPrompt('');
           setPhase('passed');
           return;
         }
         upsert({ id: pid, kind: 'playtest', title: `Playtest bot: round ${round} failed`, status: 'fail', detail: `${failed.length} of ${report.checks.length} checks failed.`, checks: report.checks });
         if (round === MAX_ROUNDS) {
           upsert({ id: 'giveup', kind: 'playtest', title: 'Stopped: not verified', status: 'fail', detail: `The game still fails after ${MAX_ROUNDS} playtest rounds, so it is not marked as working and cannot be published. Try rewording the prompt.` });
-          setPhase('failed');
+          setPhase(base ? 'passed' : 'failed'); restore();
           return;
         }
         const fid = `fix${round}`;
@@ -185,7 +207,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         const f = await postJson<FixRes>('/api/fix', { spec: s, code, sig, failure: failureText(report) }, ac.signal);
         if (!f.data.ok || !f.data.code || !f.data.sig) {
           upsert({ id: fid, kind: 'fix', title: 'Debugger: repair failed', status: 'fail', detail: f.data.error });
-          setPhase('failed');
+          setPhase(base ? 'passed' : 'failed'); restore();
           return;
         }
         code = f.data.code;
@@ -199,10 +221,10 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       setBotLine(null);
       if (err instanceof DOMException && err.name === 'AbortError') {
         upsert({ id: 'stopped', kind: 'playtest', title: 'Stopped by you', status: 'fail', detail: 'The agents were halted. Nothing was published.' });
-        setPhase('stopped');
+        setPhase(base ? 'passed' : 'stopped'); restore();
       } else {
         upsert({ id: 'crash', kind: 'code', title: 'Something went wrong', status: 'fail', detail: err instanceof Error ? err.message : String(err) });
-        setPhase('failed');
+        setPhase(base ? 'passed' : 'failed'); restore();
       }
     }
   };
@@ -215,7 +237,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       const res = await fetch('/api/publish', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ confirm: true, prompt: prompt.trim(), spec, code: build.code, sig: build.sig, playtest: build.report, steps: logRef.current, parentId: parent?.id ?? null, model: build.model }),
+        body: JSON.stringify({ confirm: true, prompt: turns.join(' / Then: ').slice(0, 600), spec, code: build.code, sig: build.sig, playtest: build.report, steps: logRef.current, parentId: parent?.id ?? null, model: build.model }),
       });
       const data = await res.json();
       if (data.ok) setPublished(data.id);
@@ -235,14 +257,22 @@ export default function Studio({ remixId }: { remixId: string | null }) {
   };
 
   const running = phase === 'running';
-  const hasGame = running || phase === 'passed' || !!parent || rows.some((r) => r.kind === 'playtest');
+  const editing = !running && phase === 'passed' && !!build;
+  const startOver = () => {
+    setBuild(null); setSpec(null); setRows([]); setTurns([]); setPublished(null); setPrompt(''); setPhase('idle'); setNeedsClick(false);
+    logRef.current = [];
+    if (frameRef.current) frameRef.current.srcdoc = '';
+  };
+  const hasGame = running || phase === 'passed' || !!parent || !!build || rows.some((r) => r.kind === 'playtest');
 
   return (
     <div className="studio">
       <section className="left">
-        <h1>{parent ? <>Remix <em>{parent.spec.title}</em></> : <>Prompt a game into existence</>}</h1>
+        <h1>{editing && spec ? <>Keep shaping <em>{spec.title}</em></> : parent ? <>Remix <em>{parent.spec.title}</em></> : <>Prompt a game into existence</>}</h1>
         <p className="lede">
-          {parent
+          {editing
+            ? 'Your game passed. Keep chatting to change it: each request is redesigned, rewritten and playtested again. If a change breaks it, you keep the last working version.'
+            : parent
             ? 'Say what should change. The agents redesign it, rewrite the code, playtest it again, and you publish it as a new game.'
             : 'Describe a game. A designer agent specs it, a programmer agent writes it, a bot playtests it in a sandbox, and a debugger agent fixes what the bot finds. You decide whether to publish.'}
         </p>
@@ -254,20 +284,37 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         <textarea
           value={prompt}
           onChange={(e) => setPrompt(e.target.value.slice(0, 600))}
-          placeholder={parent ? 'For example: make it night time, add a shield pickup, and speed everything up' : 'For example: a paper boat steers down a rainy street gutter...'}
+          placeholder={parent || editing ? 'For example: make it night time, add a shield pickup, and speed everything up' : 'For example: a paper boat steers down a rainy street gutter...'}
           rows={4}
           disabled={running}
           aria-label="Game prompt"
         />
         <div className="actions">
           {!running ? (
-            <button className="primary" onClick={run} disabled={!prompt.trim()}>{parent ? 'Build the remix' : 'Build the game'}</button>
+            <button className="primary" onClick={run} disabled={!prompt.trim()}>{editing ? 'Apply the change' : parent ? 'Build the remix' : 'Build the game'}</button>
           ) : (
             <button className="stop" onClick={stop}>Stop the agents</button>
           )}
+          {editing && <button onClick={startOver}>Start a new game</button>}
           <span className="count">{prompt.length}/600</span>
         </div>
-        {!parent && rows.length === 0 && (
+        {turns.length > 0 && (
+          <ol className="turns">
+            {turns.map((t, i) => <li key={i}><b>v{i + 1}</b> {t}</li>)}
+          </ol>
+        )}
+        {!parent && !editing && rows.length === 0 && (
+          <>
+            <h2>Start from a popular genre</h2>
+            <div className="genres">
+              {GENRES.map((g) => (
+                <button key={g.name} onClick={() => setPrompt(g.prompt)} disabled={running}><strong>{g.name}</strong><span>{g.hint}</span></button>
+              ))}
+            </div>
+            <h2>Or try an idea</h2>
+          </>
+        )}
+        {!parent && !editing && rows.length === 0 && (
           <div className="examples">
             {EXAMPLES.map((ex) => (
               <button key={ex} onClick={() => setPrompt(ex)} disabled={running}>{ex}</button>

@@ -103,3 +103,12 @@ blockquote { margin: 0 0 10px; padding: 10px 14px; border-left: 3px solid var(--
 .how table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
 .how td, .how th { border-bottom: 1px solid var(--line); padding: 7px 8px; text-align: left; vertical-align: top; }
 .how th { color: var(--muted); font-weight: 600; }
+.genres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.genres button { text-align: left; display: grid; gap: 1px; padding: 9px 10px; }
+.genres button strong { font-size: 13px; }
+.genres button span { font-size: 11.5px; color: var(--muted); }
+.genres button:hover:not(:disabled) { border-color: var(--accent); }
+.turns { list-style: none; padding: 0; margin: 14px 0 0; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+.turns b { font: 700 11px var(--mono); color: var(--accent); margin-right: 6px; }
+.actions { gap: 10px; }
+.actions .count { margin-left: auto; }

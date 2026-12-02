@@ -5,10 +5,19 @@
 
 RTY Buildathon #2 entry · `roadtoycmu` · **Track 01: A popular game**
 
-**What it does, in one line:** type a prompt, and a team of agents designs a small browser game, writes it, playtests it with a bot, fixes what the bot finds, and lets you publish it for other people to play and remix.
+**What it does, in one line:** pick a popular game genre or type any idea, and a team of agents designs a small browser game, writes it, playtests it with a bot and fixes what the bot finds; you keep shaping it by chatting, then publish it for other people to play and remix.
 
 - **Team:** NOVA
 - **Members:** Shijas Mohammed, Ritwik Saraf
+
+## Using it
+
+1. Pick a popular genre (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer) or type your own idea.
+2. Watch the agents work, and watch the bot play your game before you do.
+3. Keep chatting to change it ("make it night", "add a shield"). Every change is redesigned, rewritten and playtested again. If a change breaks the game, you keep the last version that passed.
+4. Publish. Anyone can play it and remix it into their own.
+
+The genre starters produce original games in that genre. The harness does not copy existing games: if a prompt names one, the designer makes its own game of that type and says so.
 
 ## The problem
 

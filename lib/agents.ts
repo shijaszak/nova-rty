@@ -59,9 +59,9 @@ function cleanSpec(raw: Partial<GameSpec> & { controls?: unknown }): GameSpec {
   return spec;
 }
 
-export async function designGame(prompt: string, parent?: { spec: GameSpec }): Promise<{ spec: GameSpec; model: string }> {
+export async function designGame(prompt: string, parent?: { spec: GameSpec }, sameGame = false): Promise<{ spec: GameSpec; model: string }> {
   const user = parent
-    ? `This is a REMIX. Existing game spec:\n${JSON.stringify(parent.spec)}\n\nChange requested by the player:\n"""${prompt}"""\n\nReturn the full updated spec. Keep what was not asked to change. Give it a new title that shows it is a remix.`
+    ? `This is a CHANGE REQUEST on an existing game. Existing game spec:\n${JSON.stringify(parent.spec)}\n\nChange requested by the player:\n"""${prompt}"""\n\nReturn the full updated spec. Keep what was not asked to change. ${sameGame ? 'Keep the same title unless the player asks to rename it.' : 'Give it a new title that shows it is a remix.'}`
     : `Player's request:\n"""${prompt}"""`;
   const out = await chat(
     [
