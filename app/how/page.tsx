@@ -20,7 +20,7 @@ export default function How() {
       <h2>What each part is</h2>
       <table>
         <tbody>
-          <tr><th>Tools</th><td>Static code verifier, sandboxed game runner, playtest bot (key presses, state reads, pixel sampling), lesson store, publish store.</td></tr>
+          <tr><th>Tools</th><td>An action engine kit for 3D games (animated cel-shaded fighters, enemies, energy effects, arenas, HUD). Static code verifier, sandboxed game runner, playtest bot (key presses, state reads, pixel sampling), lesson store, publish store.</td></tr>
           <tr><th>Memory</th><td>Lessons distilled from failed playtests, shared across all builds. Each published game keeps its prompt, spec, playtest report and build log. Remixes keep a link to their parent.</td></tr>
           <tr><th>Loops</th><td>Write, verify, rewrite. Then play, report, fix, play again. Both are bounded.</td></tr>
           <tr><th>Guardrails</th><td>Prompt screening, original-design rule, code verifier, no-network sandbox, signed code, human confirmation to publish, a stop button.</td></tr>

@@ -12,7 +12,7 @@ RTY Buildathon #2 entry · `roadtoycmu` · **Track 01: A popular game**
 
 ## Using it
 
-1. Choose **3D adventure** (island relic hunt, sky temple climb, crystal cave escape) or **2D arcade** (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer), or type your own idea.
+1. Choose **3D action** (energy battle, boss duel, monster hunt, lava arena, space showdown, snow guardian) or **2D arcade** (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer), or type your own idea.
 2. Watch the agents work, and watch the bot play your game before you do.
 3. Keep chatting to change it ("make it night", "add a shield"). Every change is redesigned, rewritten and playtested again. If a change breaks the game, you keep the last version that passed.
 4. Publish. Anyone can play it and remix it into their own.
@@ -66,6 +66,7 @@ passes
 | Static verifier | `lib/guardrails.ts` `verifyCode` | Compiles every inline script (syntax only, never runs it) and rejects network calls, storage, external files, sandbox escapes, dynamic code and navigation. |
 | Sandbox runner | `lib/sandbox.ts` | Loads the game into `<iframe sandbox="allow-scripts">` with a Content-Security-Policy of `default-src 'none'`, so generated code has no network and no access to the page. Injects a probe. |
 | Playtest bot | `lib/playtest.ts` | Presses the declared keys like a clumsy human, reads the game's state, samples canvas pixels, catches runtime errors. |
+| Action kit | `public/vendor/nova-kit.js` | A small engine the harness hands to every 3D game: cel-shaded animated fighters with outlines and auras, five enemy types including a boss, energy blasts, beams, explosions and shockwaves, six arena themes, a follow camera with shake, and a fighting-game HUD. The programmer agent writes game logic on top of it instead of re-inventing rendering each time, which makes 3D games look consistent and fail less. |
 | Lesson store | `lib/store.ts` | Reads and writes the harness's long-term memory. |
 | Publish store | `lib/store.ts`, `app/api/publish` | Saves a game with its prompt, spec, playtest report and build log. |
 
@@ -142,8 +143,9 @@ The harness talks to any OpenAI-compatible chat endpoint and tries providers in 
 All code in this repo was written today, during the buildathon, with Claude Code (Claude Fable 5.2) as the coding agent.
 
 - Next.js, React, TypeScript
+- Our own action kit (`public/vendor/nova-kit.js`), written today, on top of three.js
 - three.js (MIT) for 3D games, bundled into one file at `public/vendor/three.iife.min.js` and served from our own origin, because the sandbox blocks every other network request
 - Vercel (hosting) and Vercel Blob (published games and lesson memory)
 - Models: Claude Sonnet through the local Claude Code CLI for local builds; Google Gemini and/or Groq through their OpenAI-compatible endpoints when a key is configured
 
-No game assets, images, models or sound files are used anywhere. 2D games are drawn with canvas shapes and 3D worlds are built from primitive shapes, all by the generated code.
+No game assets, images, models or sound files are used anywhere. 2D games are drawn with canvas shapes. 3D characters, enemies, arenas and effects are built in code from primitive shapes by the action kit. All characters are original.

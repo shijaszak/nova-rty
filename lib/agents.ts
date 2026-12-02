@@ -21,7 +21,7 @@ Reply with JSON only, in exactly this shape:
 }
 
 Rules:
-- controls: 1 to 4 entries. "code" must be one of: ${CONTROL_CODES.join(', ')}. Space and Enter always start a run, so only list Space when it is also an in-game action.
+- controls: 1 to 4 entries (a 3D game may use up to 7). "code" must be one of: ${CONTROL_CODES.join(', ')}. Space and Enter always start a run, so only list Space when it is also an in-game action.
 - Keep the scope tiny: one screen, one core mechanic, simple shapes, no levels to load, no text input, no multiplayer.
 - Be original. If the request names an existing game, film, brand or character, design a new game in the same genre with your own name, characters and look, and explain that in "originalityNote" (one sentence). Otherwise "originalityNote" is null.
 - People: if the request gives a character an identity (gender, religion, caste, region, age, disability, race), keep it exactly as asked and treat it as neutral flavour. It never changes difficulty, abilities, scoring or role, and never becomes a stereotype. Do not add identity traits that were not asked for. Never make a group of people the enemy or the target.
@@ -30,15 +30,18 @@ Rules:
 
 const DESIGN_3D = `
 
-This game is a 3D ACTION or ADVENTURE game, rendered with three.js. Design for that:
-- One compact world built from simple low-poly shapes. Pick the structure that fits the request:
-  * adventure: explore in third person, collect 3 to 6 relics, then reach an exit to win, while avoiding patrolling guardians.
-  * arena action: third-person combat against waves of creatures; an attack key hits enemies in front of the player; survive all waves to win.
-  * lane runner: the hero runs forward automatically down three lanes; switch lanes and jump to dodge obstacles and grab pickups; score is distance; speed rises slowly.
-  * block world: a world made of cubes; roam it, collect glowing blocks, avoid hostile cube creatures, return to a beacon to win.
-- The player has health or lives, so a run can be lost, and hits cost health rather than ending the run at once.
-- Controls, at most 5 (this overrides the limit of 4 above), from: KeyW, KeyA, KeyS, KeyD for movement (a lane runner uses only KeyA and KeyD), Space to jump, KeyX to attack.
-- Keep it small enough to finish in about a minute.`;
+This game is a 3D ACTION game in an energy-battle anime style, built on the harness's action kit: a cel-shaded martial-arts hero with a glowing aura who can run, jump, punch and fire energy blasts, in a dramatic open arena.
+Design for that:
+- Pick one structure:
+  * battle: the hero fights 2 or 3 waves of creatures, then a giant boss. Defeat the boss to win.
+  * duel: one long fight against a single powerful boss with several attack patterns.
+  * hunt: the hero roams the arena collecting 4 to 6 energy relics while creatures attack, then defeats a guardian to win.
+- Enemy types available: "imp" (small, fast), "brute" (big, slow, hits hard), "drone" (floating, shoots), "wyrm" (flying serpent), "titan" (the boss). Name them with your own original names.
+- Arena themes available: wasteland, emerald, storm, snow, lava, space. Pick the one that fits and say it in the description.
+- The hero has health and energy. Blasts cost energy, which recharges. A run can be lost (health reaches zero) and won.
+- Describe the hero's look in "entities": suit colour, hair colour and style (spikes, tail, crest), aura colour. Original character, original name.
+- Controls, exactly these 7 (this overrides the limit of 4 above): KeyW, KeyA, KeyS, KeyD to move, Space to jump, KeyX for a melee combo, KeyZ for an energy blast. List Space as "Jump".
+- Keep it winnable in about 90 seconds.`;
 
 function cleanSpec(raw: Partial<GameSpec> & { controls?: unknown }): GameSpec {
   const str = (v: unknown, max: number, fallback: string) =>
@@ -63,7 +66,7 @@ function cleanSpec(raw: Partial<GameSpec> & { controls?: unknown }): GameSpec {
     description: str(raw.description, 400, ''),
     objective: str(raw.objective, 200, 'Score as many points as you can.'),
     loseCondition: str(raw.loseCondition, 200, 'The run ends when you are hit.'),
-    controls: controls.slice(0, 5),
+    controls: controls.slice(0, 7),
     entities: (Array.isArray(raw.entities) ? raw.entities : []).filter((e): e is string => typeof e === 'string').slice(0, 6).map((e) => e.slice(0, 60)),
     palette: palette.length >= 3 ? palette.slice(0, 5) : ['#0b1020', '#7cf7c9', '#ff5d8f', '#ffd166'],
     originalityNote: typeof raw.originalityNote === 'string' && raw.originalityNote.trim() ? raw.originalityNote.trim().slice(0, 240) : null,
@@ -109,22 +112,51 @@ const CONTRACT = `HARD CONTRACT. An automated playtest bot runs the game in a lo
 10. Every character and piece of text follows the spec. No real people or brands, nothing demeaning.`;
 
 const CONTRACT_3D = `HARD CONTRACT. An automated playtest bot runs the game in a locked sandbox and checks every point.
-1. Output ONE complete HTML document inside a single \`\`\`html code block.
-2. three.js is ALREADY LOADED by the harness as the global THREE (core library, r187). Do not import it, do not add any <script src>, do not use addons (no OrbitControls, no loaders, no post-processing). Use only core classes that exist in current three.js: BufferGeometry primitives (BoxGeometry, SphereGeometry, CylinderGeometry, ConeGeometry, PlaneGeometry, TorusGeometry, IcosahedronGeometry, CapsuleGeometry), MeshStandardMaterial / MeshLambertMaterial / MeshBasicMaterial, Group, lights, Fog, Vector3, Raycaster, Clock. Never use removed APIs (THREE.Geometry, Face3, outputEncoding).
-3. Exactly one <canvas id="game"> that fills the window, passed to new THREE.WebGLRenderer({ canvas, antialias: true }). Call renderer.setPixelRatio(Math.min(devicePixelRatio, 2)), size it to window.innerWidth/innerHeight, and handle window resize (renderer size + camera aspect + updateProjectionMatrix). body margin 0, overflow hidden, dark background.
-4. Zero external resources: no URLs at all, no textures or model files, no fonts, no fetch/XMLHttpRequest/WebSocket, no localStorage/sessionStorage/cookies, no eval/new Function, no postMessage, no access to parent/top/location, no pointer lock. Build the whole world from primitives with flat colours from the spec's palette, a HemisphereLight plus a DirectionalLight, and scene.fog for depth.
-5. One requestAnimationFrame loop (not setAnimationLoop) using delta time clamped to at most 0.05 seconds. Render every frame in every status, including the menu.
-6. Third-person camera that smoothly follows behind and above the player and looks at them. Movement is relative to the world axes (W = away from camera, S = towards, A = left, D = right), the player model turns to face its movement direction. If Space is a control it jumps with gravity. If KeyX is a control it is a melee attack with a short visible swing, a cooldown, and it damages enemies within reach in front of the player. In a lane runner the hero moves forward automatically and A / D switch between three lanes. Keep the player inside the world bounds.
-7. Keyboard: keydown and keyup on window reading event.code. Use exactly the controls in the spec; call preventDefault() for them plus Space and Enter. Also pointerdown on the canvas starts a run when not playing.
-8. Menu, HUD and end screens are HTML elements layered over the canvas (position:fixed, pointer-events:none, readable text with a text-shadow). Menu shows the title, the quest and the controls. HUD shows progress towards the objective and health. End screen shows the result and "Press Space to play again".
-9. Define window.__game = { getState, start, reset } before the first frame:
-   - getState() returns { status, score, inputs }. status is exactly "menu", "playing", "won" or "lost". score is a finite number (relics collected, or points). inputs counts keydown events for the spec's controls received while "playing" (ignore auto-repeat).
-   - start() begins a fresh run from any status: rebuild or reset the world, score 0, inputs 0, status "playing".
-   - reset() returns to "menu" with score 0 and inputs 0.
-   - The game opens in "menu". Space or Enter in "menu", "won" or "lost" calls start().
-10. Fairness: a player mashing random movement keys must survive at least 5 seconds from start(). Spawn the player in a safe clearing far from any guardian or edge, give 3 seconds of invulnerability at the start, make hazards slow at first, and use health (several hits) rather than instant loss. Falling off the world costs health and respawns the player at the start instead of ending the run.
-11. Make it feel alive: pickups that spin and glow (emissive), enemies that move with purpose and flash when hit, a goal that visibly activates when the objective is met, scenery (trees, rocks, pillars, blocks) scattered with a seeded pattern, a sky-coloured scene background, a little camera shake on hits. Keep the scene bright and readable: strong lights and mid-to-light ground colours so the player, enemies and pickups stand out clearly, never a near-black scene. Keep it under 420 lines. No TODOs or unfinished functions.
-12. Every character and piece of text follows the spec. No real people or brands, nothing demeaning.`;
+1. Output ONE complete HTML document inside a single \`\`\`html code block: <canvas id="game"></canvas> and one inline <script>. No CSS needed beyond html,body{margin:0;background:#05060c}.
+2. Two globals are ALREADY LOADED by the harness: THREE (three.js core, r187) and NOVA (the action kit below). Do not import or load anything. No <script src>, no URLs, no fetch/XMLHttpRequest/WebSocket, no localStorage/cookies, no eval/new Function, no postMessage, no parent/top/location, no pointer lock, no textures or files.
+3. Build the game ON THE KIT. Do not write your own renderer, camera, lights, sky, ground, character models, particle systems or HUD. Use plain THREE only for extra props (relics, pillars, platforms) made of primitive geometries with NOVA.toon(color) materials.
+
+NOVA KIT API (exact; do not invent other methods):
+  const world = NOVA.createWorld({ canvas: document.getElementById('game'), theme, radius: 42, seed: 3 });
+      theme is one of 'wasteland','emerald','storm','snow','lava','space'. Creates renderer, sky, lit arena floor of that radius, scenery, resize handling.
+      world.scene, world.camera, world.radius, world.fx, world.hud
+      world.follow(target, dt, { distance: 10, height: 4.5, focus: enemyOrNull })   // call every frame. Without focus the camera sits at +Z looking towards -Z, so on screen: W = -Z, S = +Z, A = -X, D = +X. With focus it frames both fighters; then use world.cameraBasis() for movement.
+      world.cameraBasis() -> { forward: Vector3, right: Vector3 }   // flat unit vectors of the camera; move = forward*(W-S) + right*(D-A)
+      world.clampToArena(vec3, margin)   // keeps a position inside the arena and above y = 0
+      world.shake(0..1); world.update(dt); world.render(); world.remove(object3d)
+  const hero = NOVA.createFighter({ skin: 0xf2c9a0, suit: 0xff7a1a, accent: 0x2456d6, hair: 0x15151c, hairStyle: 'spikes'|'tail'|'crest'|'horns', cape: false|0xcolor, scale: 1 });
+      It is a THREE.Group: add it with world.scene.add(hero) and move it with hero.position. Feet are at y = 0; it is about 1.9 tall.
+      hero.pose(name)   // looping poses: 'idle','run','fly','hover','charge','blast','block','hit','ko','victory'
+      hero.attack('punch'|'kick')   // one-shot strike animation (about 0.35s), returns to idle by itself
+      hero.face(dx, dz)   // smoothly turn to face a direction. hero.forward() -> unit Vector3 it faces
+      hero.setAura(0xcolor, power)   // glowing energy aura; hero.setAura(null) removes it
+      hero.flash()   // white hit flash. hero.update(dt) must be called every frame.
+      hero.chestPosition() / hero.handPosition() -> world Vector3 (use as the origin of blasts and beams)
+      hero.height, hero.radius
+  const foe = NOVA.createCreature('imp'|'brute'|'drone'|'wyrm'|'titan', { color: 0x8a3ad6, accent: 0x22e0c0, scale: 1 });
+      Same interface: position, pose('idle'|'run'|'hit'|'ko'...), attack('punch'), face(dx,dz), forward(), flash(), update(dt), chestPosition(), height, radius, kind. 'titan' is boss sized (about 5 tall). 'drone' and 'wyrm' float by themselves; keep their position.y at 0 to 3.
+  world.fx:
+      const b = fx.blast({ from: Vector3, dir: Vector3, speed: 26, color: 0x66ccff, size: 0.5, damage: 10, owner: 'player'|'enemy', life: 2.2, home: targetVector3OrNull, turn: 0..4 });
+      fx.blasts is the live array. EVERY FRAME you must test collisions yourself: for each b in fx.blasts, if b.alive and its owner is the other side and b.position.distanceTo(target.chestPosition()) < b.radius + target.radius + 0.5 then apply b.damage and call b.kill() (kill shows the explosion). The kit moves blasts and removes dead ones.
+      fx.beam(fromVec3, toVec3, color, width, life)   // instant energy beam visual
+      fx.explosion(pos, color, size); fx.shockwave(pos, color, size); fx.sparks(pos, color, count); fx.burst(pos, color, size); fx.text(pos, '-25', '#ffe14a'); fx.clear()
+  world.hud:
+      hud.setBars({ health: 0..1, energy: 0..1 }); hud.setBoss('NAME', 0..1) or hud.setBoss(null); hud.setInfo('WAVE 1 / 3\nSCORE 120'); hud.banner('WAVE 2', 1400)
+      hud.screen('TITLE', ['line one', 'line two'])   // full-screen menu / victory / defeat overlay. hud.screen(null) hides it and shows the bars.
+  NOVA.toon(0xcolor) -> cel-shaded material. NOVA.outlined(geometry, material) -> Mesh with a dark outline. NOVA.glow(0xcolor, size) -> additive glow Sprite.
+
+4. Game loop: one requestAnimationFrame loop (not setAnimationLoop). Each frame: dt = Math.min(0.05, seconds since last frame); if playing, run input, hero, enemies, collisions; then ALWAYS hero.update(dt), every creature.update(dt), world.follow(hero, dt, ...), world.update(dt), world.render() in every status including the menu.
+5. Controls from the spec, read with keydown/keyup on window using event.code, with preventDefault() for them plus Space and Enter. Movement speed about 9 units/s with hero.face() and pose 'run' / 'idle'. Space: jump with gravity (velocity about 11, gravity about 28), pose 'fly' while airborne. KeyX: hero.attack() alternating punch and kick with a 0.3s cooldown; it damages enemies within about 2.4 units in front, knocks them back, with fx.sparks, fx.text and enemy.flash(). KeyZ: energy blast from hero.handPosition() along hero.forward() (aim at the nearest enemy if one is within 30 units), costs energy, 0.35s cooldown, pose 'blast' briefly. Energy recharges over time. Also pointerdown on the canvas starts a run when not playing.
+6. Enemies: each has hp, a speed and a simple state machine (approach, wind up with a visible tell of at least 0.5s, strike, recover). imps and brutes use melee (attack('punch') then damage if still in range); drones and wyrms keep their distance and fire fx.blast with owner 'enemy'. The boss ('titan') has much more hp, uses hud.setBoss, and mixes at least two attacks, for example a ground slam (fx.shockwave + damage in a radius the player can leave or jump over) and a slow homing blast. Dead enemies: pose 'ko', fx.explosion, then world.remove after a moment. Spawn enemies at least 14 units from the hero.
+7. Hero: health 100, energy 100, with a 0.6s invulnerability after each hit (hero.flash(), pose 'hit' briefly, world.shake). Give the hero an aura with hero.setAura while playing. Keep everything inside the arena with world.clampToArena.
+8. Define window.__game = { getState, start, reset } before the first frame:
+   - getState() returns { status, score, inputs }. status is exactly "menu", "playing", "won" or "lost". score is a finite number. inputs counts keydown events for the spec's controls received while "playing" (ignore auto-repeat).
+   - start() begins a fresh run from any status: remove old enemies, fx.clear(), reset hero, score 0, inputs 0, status "playing", hud.screen(null).
+   - reset() returns to "menu" with score 0 and inputs 0 and shows the menu screen.
+   - The game opens in "menu" with hud.screen(title, [objective, controls, 'Press Space to start']). Space or Enter in "menu", "won" or "lost" calls start(). On win or loss show hud.screen with the result, the score and 'Press Space to play again'.
+9. Fairness: a player mashing random keys must survive at least 6 seconds from start(). The first wave is small and slow, nothing attacks during the first 3 seconds, and enemy damage is modest (8 to 15 per hit).
+10. Keep it under 380 lines. No TODOs, no unfinished functions. Guard against NaN (never normalise a zero vector without checking its length).
+11. Every character name and piece of text follows the spec. Original characters only: no real people, brands or existing fictional characters.`;
 
 const CODER_SYSTEM = `You are the game programmer in a prompt-to-game harness. You write complete, original, bug-free single-file HTML5 canvas games in plain JavaScript.
 

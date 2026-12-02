@@ -29,16 +29,16 @@ const GENRES: { name: string; hint: string; prompt: string }[] = [
   { name: 'Platformer', hint: 'run and jump', prompt: 'A single-screen platformer: a young mountaineer jumps between moving ledges to collect five flags while avoiding rolling snowballs' },
 ];
 
-const ADVENTURES: { name: string; hint: string; prompt: string }[] = [
-  { name: 'Island relic hunt', hint: 'explore and collect', prompt: 'A 3D adventure: an explorer roams a small low-poly island, collecting five glowing relics hidden among palms and ruins while stone guardians patrol, then reaches a lighthouse to escape' },
-  { name: 'Sky temple climb', hint: 'jump between platforms', prompt: 'A 3D adventure: a young monk jumps across floating stone platforms high in the clouds, gathering four golden bells while wind spirits drift past, then enters the temple gate at the top' },
-  { name: 'Crystal cave escape', hint: 'find the way out', prompt: 'A 3D adventure: a miner with a lantern explores a dark crystal cave, collecting six power crystals while avoiding slow rock crawlers, then powers the lift to escape' },
+const ACTIONS: { name: string; hint: string; prompt: string }[] = [
+  { name: 'Energy battle', hint: 'waves, then a boss', prompt: 'A 3D energy-battle action game: a spiky-haired martial artist in an orange suit with a golden aura fights waves of purple imps and brutes on a wasteland arena, firing blue energy blasts, then faces a towering horned titan' },
+  { name: 'Boss duel', hint: 'one giant enemy', prompt: 'A 3D boss duel: a warrior with a crimson cape and a cyan aura fights one colossal storm titan under a purple sky, dodging ground slams and homing blasts and answering with punches and energy blasts' },
+  { name: 'Monster hunt', hint: 'relics and creatures', prompt: 'A 3D monster hunt: a young fighter with a green aura crosses an emerald arena collecting five energy relics while flying wyrms and drones attack, then defeats the guardian brute to win' },
 ];
 
-const ACTIONS: { name: string; hint: string; prompt: string }[] = [
-  { name: 'Lane runner', hint: 'dodge at speed', prompt: 'A 3D lane runner: a parcel courier sprints forward along three lanes of a neon rooftop highway, switching lanes and jumping over vents and barriers while grabbing coins, with the speed slowly rising' },
-  { name: 'Arena action', hint: 'fight the waves', prompt: 'A 3D arena action game: a knight with a glowing sword fights three waves of slime creatures in a ruined courtyard, swinging to knock them back, with health hearts and a final giant slime' },
-  { name: 'Block world', hint: 'cubes everywhere', prompt: 'A 3D block world: a miner roams a small world made entirely of cubes, collecting six glowing ore blocks while hostile cube critters hop after them, then returns to a beacon to win' },
+const ADVENTURES: { name: string; hint: string; prompt: string }[] = [
+  { name: 'Lava arena', hint: 'survive the heat', prompt: 'A 3D energy-battle action game: a fighter with a ponytail and a white aura battles lava imps and drones on a volcanic arena, then defeats a magma titan' },
+  { name: 'Space showdown', hint: 'fight among stars', prompt: 'A 3D energy-battle action game: a caped hero with a violet aura fights robotic drones and a serpent wyrm on a floating arena in space, then destroys the mothership guardian titan' },
+  { name: 'Snow guardian', hint: 'icy boss fight', prompt: 'A 3D boss duel: a fighter with crested blue hair and an ice-blue aura faces a frost titan on a snowy arena, with brutes joining the fight at half health' },
 ];
 
 const EXAMPLES = [
@@ -171,7 +171,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       });
 
       // 2. Code + static verification loop (server side)
-      upsert({ id: 'code', kind: 'code', title: 'Programmer: writing the game, then static verification', status: 'running', detail: s.dimension === '3d' ? 'This is the slow step. A 3D world usually takes 1 to 2 minutes.' : 'This is the slow step, usually 20 to 60 seconds.' });
+      upsert({ id: 'code', kind: 'code', title: 'Programmer: writing the game, then static verification', status: 'running', detail: s.dimension === '3d' ? 'This is the slow step. A 3D action game usually takes 2 to 3 minutes.' : 'This is the slow step, usually 20 to 60 seconds.' });
       type CodeRes = { ok: boolean; error?: string; code?: string; sig?: string; notes?: string[]; attempts?: number; model?: string };
       const c = await postJson<CodeRes>('/api/code', { spec: s, parentId, base: base ? { code: base.code, sig: base.sig } : undefined }, ac.signal);
       if (!c.data.ok || !c.data.code || !c.data.sig) {

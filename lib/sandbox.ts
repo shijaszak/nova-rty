@@ -48,10 +48,11 @@ const PROBE = `(function(){
 })();`;
 
 export function buildSrcdoc(code: string): string {
-  // 3D games get three.js from our own origin; nothing else is reachable.
-  const uses3d = /\bTHREE\./.test(code);
-  const three = uses3d && typeof window !== 'undefined' ? `${window.location.origin}/vendor/three.iife.min.js` : null;
-  const inject = `<meta http-equiv="Content-Security-Policy" content="${csp(three)}"><script>${PROBE}</script>${three ? `<script src="${three}"></script>` : ''}`;
+  // 3D games get three.js and the NOVA action kit from our own origin; nothing else is reachable.
+  const uses3d = /\b(THREE|NOVA)\./.test(code);
+  const base = uses3d && typeof window !== 'undefined' ? `${window.location.origin}/vendor/` : null;
+  const libs = base ? `<script src="${base}three.iife.min.js"></script><script src="${base}nova-kit.js"></script>` : '';
+  const inject = `<meta http-equiv="Content-Security-Policy" content="${csp(base)}"><script>${PROBE}</script>${libs}`;
   if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, (m) => m + inject);
   if (/<html[^>]*>/i.test(code)) return code.replace(/<html[^>]*>/i, (m) => `${m}<head>${inject}</head>`);
   return `<!doctype html><html><head>${inject}</head><body>${code}</body></html>`;
