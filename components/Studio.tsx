@@ -29,6 +29,14 @@ const MATCHES: { name: string; hint: string; prompt: string }[] = [
   { name: 'Wasteland grudge', hint: 'old rivals', prompt: 'Two old rivals meet again on a wasteland arena: a scarred veteran in a sand-coloured coat with an amber aura and a young challenger in red with a white aura, best of three, with a hard-hitting special each' },
 ];
 
+const WORLDS = ['storm', 'lava', 'snow', 'space', 'emerald', 'wasteland'];
+const OBJECTS: { name: string; prompt: string }[] = [
+  { name: 'Stone pillars', prompt: 'Add four tall stone pillars around the edge of the fighting area as scenery, built from primitives, without blocking the fighters or the camera' },
+  { name: 'Crates and barrels', prompt: 'Add stacks of wooden crates and barrels behind the fighters as scenery, built from primitives, without blocking the fighters or the camera' },
+  { name: 'Glowing crystals', prompt: 'Add large glowing crystals behind the fighters that pulse with light, built from primitives, without blocking the fighters or the camera' },
+  { name: 'Health orb', prompt: 'Add a glowing health orb that appears in the middle of the stage every 15 seconds; the first fighter to touch it recovers 15 health' },
+];
+
 async function postJson<T>(url: string, body: unknown, signal: AbortSignal): Promise<{ status: number; data: T }> {
   const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
   let data: T;
@@ -293,6 +301,22 @@ export default function Studio({ remixId }: { remixId: string | null }) {
           {editing && <button onClick={startOver}>Start a new game</button>}
           <span className="count">{prompt.length}/600</span>
         </div>
+        {editing && (
+          <div className="quick">
+            <h2>Change the world</h2>
+            <div className="chips">
+              {WORLDS.map((w) => (
+                <button key={w} onClick={() => setPrompt(`Move the fight to a ${w} arena and adjust the banner text and colours to match`)}>{w}</button>
+              ))}
+            </div>
+            <h2>Change the objects</h2>
+            <div className="chips">
+              {OBJECTS.map((o) => (
+                <button key={o.name} onClick={() => setPrompt(o.prompt)}>{o.name}</button>
+              ))}
+            </div>
+          </div>
+        )}
         {turns.length > 0 && (
           <ol className="turns">
             {turns.map((t, i) => <li key={i}><b>v{i + 1}</b> {t}</li>)}
