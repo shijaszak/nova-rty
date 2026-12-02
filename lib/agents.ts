@@ -30,11 +30,14 @@ Rules:
 
 const DESIGN_3D = `
 
-This game is a 3D ADVENTURE, rendered with three.js in third person. Design for that:
-- One compact world to explore (an island, ruins, a cave, floating platforms) built from simple low-poly shapes.
-- A clear quest: collect a small number of relics (3 to 6), then reach an exit to win. Something to avoid: patrolling guardians, hazards or falling off.
-- The player has health or lives, so a run can be lost. Winning sets status "won".
-- Controls: movement with KeyW, KeyA, KeyS, KeyD, plus Space to jump when the world has height. Use at most 4 controls.
+This game is a 3D ACTION or ADVENTURE game, rendered with three.js. Design for that:
+- One compact world built from simple low-poly shapes. Pick the structure that fits the request:
+  * adventure: explore in third person, collect 3 to 6 relics, then reach an exit to win, while avoiding patrolling guardians.
+  * arena action: third-person combat against waves of creatures; an attack key hits enemies in front of the player; survive all waves to win.
+  * lane runner: the hero runs forward automatically down three lanes; switch lanes and jump to dodge obstacles and grab pickups; score is distance; speed rises slowly.
+  * block world: a world made of cubes; roam it, collect glowing blocks, avoid hostile cube creatures, return to a beacon to win.
+- The player has health or lives, so a run can be lost, and hits cost health rather than ending the run at once.
+- Controls, at most 5 (this overrides the limit of 4 above), from: KeyW, KeyA, KeyS, KeyD for movement (a lane runner uses only KeyA and KeyD), Space to jump, KeyX to attack.
 - Keep it small enough to finish in about a minute.`;
 
 function cleanSpec(raw: Partial<GameSpec> & { controls?: unknown }): GameSpec {
@@ -60,7 +63,7 @@ function cleanSpec(raw: Partial<GameSpec> & { controls?: unknown }): GameSpec {
     description: str(raw.description, 400, ''),
     objective: str(raw.objective, 200, 'Score as many points as you can.'),
     loseCondition: str(raw.loseCondition, 200, 'The run ends when you are hit.'),
-    controls: controls.slice(0, 4),
+    controls: controls.slice(0, 5),
     entities: (Array.isArray(raw.entities) ? raw.entities : []).filter((e): e is string => typeof e === 'string').slice(0, 6).map((e) => e.slice(0, 60)),
     palette: palette.length >= 3 ? palette.slice(0, 5) : ['#0b1020', '#7cf7c9', '#ff5d8f', '#ffd166'],
     originalityNote: typeof raw.originalityNote === 'string' && raw.originalityNote.trim() ? raw.originalityNote.trim().slice(0, 240) : null,
@@ -111,16 +114,16 @@ const CONTRACT_3D = `HARD CONTRACT. An automated playtest bot runs the game in a
 3. Exactly one <canvas id="game"> that fills the window, passed to new THREE.WebGLRenderer({ canvas, antialias: true }). Call renderer.setPixelRatio(Math.min(devicePixelRatio, 2)), size it to window.innerWidth/innerHeight, and handle window resize (renderer size + camera aspect + updateProjectionMatrix). body margin 0, overflow hidden, dark background.
 4. Zero external resources: no URLs at all, no textures or model files, no fonts, no fetch/XMLHttpRequest/WebSocket, no localStorage/sessionStorage/cookies, no eval/new Function, no postMessage, no access to parent/top/location, no pointer lock. Build the whole world from primitives with flat colours from the spec's palette, a HemisphereLight plus a DirectionalLight, and scene.fog for depth.
 5. One requestAnimationFrame loop (not setAnimationLoop) using delta time clamped to at most 0.05 seconds. Render every frame in every status, including the menu.
-6. Third-person camera that smoothly follows behind and above the player and looks at them. Movement is relative to the world axes (W = away from camera, S = towards, A = left, D = right), the player model turns to face its movement direction. If Space is a control it jumps with gravity. Keep the player inside the world bounds.
+6. Third-person camera that smoothly follows behind and above the player and looks at them. Movement is relative to the world axes (W = away from camera, S = towards, A = left, D = right), the player model turns to face its movement direction. If Space is a control it jumps with gravity. If KeyX is a control it is a melee attack with a short visible swing, a cooldown, and it damages enemies within reach in front of the player. In a lane runner the hero moves forward automatically and A / D switch between three lanes. Keep the player inside the world bounds.
 7. Keyboard: keydown and keyup on window reading event.code. Use exactly the controls in the spec; call preventDefault() for them plus Space and Enter. Also pointerdown on the canvas starts a run when not playing.
-8. Menu, HUD and end screens are HTML elements layered over the canvas (position:fixed, pointer-events:none, readable text with a text-shadow). Menu shows the title, the quest and the controls. HUD shows relics collected out of the total and health. End screen shows the result and "Press Space to play again".
+8. Menu, HUD and end screens are HTML elements layered over the canvas (position:fixed, pointer-events:none, readable text with a text-shadow). Menu shows the title, the quest and the controls. HUD shows progress towards the objective and health. End screen shows the result and "Press Space to play again".
 9. Define window.__game = { getState, start, reset } before the first frame:
    - getState() returns { status, score, inputs }. status is exactly "menu", "playing", "won" or "lost". score is a finite number (relics collected, or points). inputs counts keydown events for the spec's controls received while "playing" (ignore auto-repeat).
    - start() begins a fresh run from any status: rebuild or reset the world, score 0, inputs 0, status "playing".
    - reset() returns to "menu" with score 0 and inputs 0.
    - The game opens in "menu". Space or Enter in "menu", "won" or "lost" calls start().
 10. Fairness: a player mashing random movement keys must survive at least 5 seconds from start(). Spawn the player in a safe clearing far from any guardian or edge, give 3 seconds of invulnerability at the start, make hazards slow at first, and use health (several hits) rather than instant loss. Falling off the world costs health and respawns the player at the start instead of ending the run.
-11. Make it feel like an adventure: relics that spin and glow (emissive), a visible exit that activates when all relics are found, guardians that patrol, scenery (trees, rocks, pillars) scattered with a seeded pattern, a sky-coloured scene background. Keep it under 420 lines. No TODOs or unfinished functions.
+11. Make it feel alive: pickups that spin and glow (emissive), enemies that move with purpose and flash when hit, a goal that visibly activates when the objective is met, scenery (trees, rocks, pillars, blocks) scattered with a seeded pattern, a sky-coloured scene background, a little camera shake on hits. Keep the scene bright and readable: strong lights and mid-to-light ground colours so the player, enemies and pickups stand out clearly, never a near-black scene. Keep it under 420 lines. No TODOs or unfinished functions.
 12. Every character and piece of text follows the spec. No real people or brands, nothing demeaning.`;
 
 const CODER_SYSTEM = `You are the game programmer in a prompt-to-game harness. You write complete, original, bug-free single-file HTML5 canvas games in plain JavaScript.

@@ -35,6 +35,12 @@ const ADVENTURES: { name: string; hint: string; prompt: string }[] = [
   { name: 'Crystal cave escape', hint: 'find the way out', prompt: 'A 3D adventure: a miner with a lantern explores a dark crystal cave, collecting six power crystals while avoiding slow rock crawlers, then powers the lift to escape' },
 ];
 
+const ACTIONS: { name: string; hint: string; prompt: string }[] = [
+  { name: 'Lane runner', hint: 'dodge at speed', prompt: 'A 3D lane runner: a parcel courier sprints forward along three lanes of a neon rooftop highway, switching lanes and jumping over vents and barriers while grabbing coins, with the speed slowly rising' },
+  { name: 'Arena action', hint: 'fight the waves', prompt: 'A 3D arena action game: a knight with a glowing sword fights three waves of slime creatures in a ruined courtyard, swinging to knock them back, with health hearts and a final giant slime' },
+  { name: 'Block world', hint: 'cubes everywhere', prompt: 'A 3D block world: a miner roams a small world made entirely of cubes, collecting six glowing ore blocks while hostile cube critters hop after them, then returns to a beacon to win' },
+];
+
 const EXAMPLES = [
   'A lighthouse keeper catches falling stars in a lantern while dodging storm clouds',
   'A paper boat steers down a rainy street gutter, collecting leaves and avoiding drains',
@@ -313,12 +319,12 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         {!parent && !editing && rows.length === 0 && (
           <>
             <div className="modes" role="tablist">
-              <button className={mode === '3d' ? 'on' : ''} onClick={() => setMode('3d')} disabled={running}>3D adventure</button>
+              <button className={mode === '3d' ? 'on' : ''} onClick={() => setMode('3d')} disabled={running}>3D action</button>
               <button className={mode === '2d' ? 'on' : ''} onClick={() => setMode('2d')} disabled={running}>2D arcade</button>
             </div>
-            <h2>{mode === '3d' ? 'Start from a popular adventure style' : 'Start from a popular genre'}</h2>
+            <h2>{mode === '3d' ? 'Start from a popular 3D format' : 'Start from a popular genre'}</h2>
             <div className="genres">
-              {(mode === '3d' ? ADVENTURES : GENRES).map((g) => (
+              {(mode === '3d' ? [...ACTIONS, ...ADVENTURES] : GENRES).map((g) => (
                 <button key={g.name} onClick={() => setPrompt(g.prompt)} disabled={running}><strong>{g.name}</strong><span>{g.hint}</span></button>
               ))}
             </div>
