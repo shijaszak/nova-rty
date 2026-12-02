@@ -3,6 +3,7 @@
 
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
+import { put, list } from '@vercel/blob';
 import type { GameMeta, Lesson, PublishedGame } from './types.ts';
 
 const useBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -14,7 +15,6 @@ const invTs = (ms: number) => String(9_999_999_999_999 - ms).padStart(13, '0');
 async function writeRecord(key: string, value: unknown): Promise<void> {
   const body = JSON.stringify(value);
   if (useBlob()) {
-    const { put } = await import('@vercel/blob');
     await put(key, body, { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
     return;
   }
@@ -25,7 +25,6 @@ async function writeRecord(key: string, value: unknown): Promise<void> {
 
 async function listRecords<T>(prefix: string, limit: number): Promise<T[]> {
   if (useBlob()) {
-    const { list } = await import('@vercel/blob');
     const { blobs } = await list({ prefix, limit });
     const sorted = blobs.sort((a, b) => a.pathname.localeCompare(b.pathname)).slice(0, limit);
     const out = await Promise.all(

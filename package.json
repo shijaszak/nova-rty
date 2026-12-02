@@ -6,6 +6,7 @@
     "dev": "next dev -p 3016",
     "build": "next build",
     "start": "next start",
+    "local": "next build && CLAUDE_CLI=1 next start -p 3016",
     "eval": "node --env-file-if-exists=.env.local scripts/eval-guardrails.ts"
   },
   "dependencies": {

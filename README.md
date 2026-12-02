@@ -129,6 +129,8 @@ npm run dev                   # http://localhost:3016
 npm run eval                  # bias and safety eval
 ```
 
+**No API key?** If the Claude Code CLI is installed and signed in on your machine, `npm run local` uses it as the model (`CLAUDE_CLI=1`). This is for local use only and is never enabled on the public site.
+
 Without `BLOB_READ_WRITE_TOKEN`, published games and lessons are stored in a local `.data` folder.
 
 ## Models
@@ -141,6 +143,6 @@ All code in this repo was written today, during the buildathon, with Claude Code
 
 - Next.js, React, TypeScript
 - Vercel (hosting) and Vercel Blob (published games and lesson memory)
-- Model APIs: Google Gemini and/or Groq, through their OpenAI-compatible endpoints
+- Models: Claude Sonnet through the local Claude Code CLI for local builds; Google Gemini and/or Groq through their OpenAI-compatible endpoints when a key is configured
 
 No game assets, images or sound files are used anywhere. Games are drawn with canvas shapes by the generated code.

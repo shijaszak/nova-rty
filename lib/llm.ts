@@ -3,6 +3,9 @@
 
 export type Msg = { role: 'system' | 'user' | 'assistant'; content: string };
 
+import { spawn } from 'node:child_process';
+import os from 'node:os';
+
 type Provider = { name: string; baseUrl: string; key: string; model: string };
 
 export class NoModelError extends Error {
@@ -33,7 +36,37 @@ export function providers(): Provider[] {
       model: e.GROQ_MODEL || 'llama-3.3-70b-versatile',
     });
   }
+  // Local only: use the Claude Code CLI installed on this machine as the model. No API key involved.
+  // Never set on a public server.
+  if (e.CLAUDE_CLI === '1') {
+    list.push({ name: 'claude-code-cli', baseUrl: 'cli', key: '', model: e.CLAUDE_CLI_MODEL || 'sonnet' });
+  }
   return list;
+}
+
+function runClaudeCli(messages: Msg[], model: string, timeoutMs: number): Promise<string> {
+  const system = messages.filter((m) => m.role === 'system').map((m) => m.content).join('\n\n');
+  const rest = messages.filter((m) => m.role !== 'system');
+  const input = rest.length === 1 ? rest[0].content : rest.map((m) => `[${m.role.toUpperCase()}]\n${m.content}`).join('\n\n');
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      'claude',
+      ['-p', '--system-prompt', system, '--tools', '', '--strict-mcp-config', '--setting-sources', '', '--no-session-persistence', '--model', model, '--output-format', 'text'],
+      { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] },
+    );
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => { child.kill(); reject(new Error('claude cli timed out')); }, timeoutMs);
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', (e2) => { clearTimeout(timer); reject(e2); });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0 && out.trim()) resolve(out.trim());
+      else reject(new Error(`claude cli exited ${code}: ${err.slice(0, 200)}`));
+    });
+    child.stdin.end(input);
+  });
 }
 
 export type ChatResult = { text: string; provider: string; model: string };
@@ -47,6 +80,10 @@ export async function chat(
   const failures: string[] = [];
   for (const p of list) {
     try {
+      if (p.baseUrl === 'cli') {
+        const text = await runClaudeCli(messages, p.model, opts.timeoutMs ?? 240_000);
+        return { text, provider: p.name, model: p.model };
+      }
       const body: Record<string, unknown> = {
         model: p.model,
         messages,
