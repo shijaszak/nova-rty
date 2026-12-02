@@ -14,6 +14,7 @@ export type GameSpec = {
   entities: string[];
   palette: string[];
   originalityNote: string | null;
+  dimension?: '2d' | '3d';
 };
 
 export type Check = { id: string; label: string; ok: boolean; detail: string };
@@ -55,4 +56,5 @@ export type GameMeta = {
   genre: string;
   parentId: string | null;
   palette: string[];
+  dimension?: '2d' | '3d';
 };

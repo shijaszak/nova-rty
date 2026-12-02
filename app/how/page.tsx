@@ -10,7 +10,7 @@ export default function How() {
       <ol>
         <li><b>Guardrail.</b> The prompt passes a rule layer and a model classifier. If the classifier cannot run, nothing is built.</li>
         <li><b>Memory.</b> Lessons from earlier failed playtests are recalled and handed to the programmer agent.</li>
-        <li><b>Designer agent.</b> Writes a small spec: mechanic, controls, objective, palette. It designs original games, even when asked for a known one.</li>
+        <li><b>Designer agent.</b> Writes a small spec for a 3D adventure or a 2D arcade game: mechanic, controls, objective, palette. It designs original games, even when asked for a known one.</li>
         <li><b>Programmer agent + static verifier.</b> Writes one HTML file. The verifier compiles it and rejects network calls, storage, external files and sandbox escapes, and sends the problems back until it passes (3 attempts at most).</li>
         <li><b>Playtest bot.</b> Runs the game in a locked sandbox in your browser, presses the declared keys for 8 seconds and checks nine things, from runtime errors to whether a clumsy player survives the opening.</li>
         <li><b>Debugger agent.</b> If the bot fails the game, its report goes to the debugger, which patches the code and writes a one-line lesson into memory. Then the bot plays again (3 rounds at most).</li>

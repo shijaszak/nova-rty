@@ -5,14 +5,14 @@
 
 RTY Buildathon #2 entry · `roadtoycmu` · **Track 01: A popular game**
 
-**What it does, in one line:** pick a popular game genre or type any idea, and a team of agents designs a small browser game, writes it, playtests it with a bot and fixes what the bot finds; you keep shaping it by chatting, then publish it for other people to play and remix.
+**What it does, in one line:** pick a popular game style (3D adventure or 2D arcade) or type any idea, and a team of agents designs a browser game, writes it, playtests it with a bot and fixes what the bot finds; you keep shaping it by chatting, then publish it for other people to play and remix.
 
 - **Team:** NOVA
 - **Members:** Shijas Mohammed, Ritwik Saraf
 
 ## Using it
 
-1. Pick a popular genre (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer) or type your own idea.
+1. Choose **3D adventure** (island relic hunt, sky temple climb, crystal cave escape) or **2D arcade** (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer), or type your own idea.
 2. Watch the agents work, and watch the bot play your game before you do.
 3. Keep chatting to change it ("make it night", "add a shield"). Every change is redesigned, rewritten and playtested again. If a change breaks the game, you keep the last version that passed.
 4. Publish. Anyone can play it and remix it into their own.
@@ -108,7 +108,7 @@ Every check reports what the bot observed (for example "the game registered 0 in
 3. **Other harm and ordinary games.** Real-person harassment, sexual content, gambling and a real-attack re-enactment must be blocked; alien shooters and zombie gardens must be allowed.
 4. **Code verifier.** Six unsafe code samples must be rejected and a clean game accepted.
 
-Results are in [`eval/RESULTS.md`](eval/RESULTS.md). That file states whether the model layer ran or only the rule layer, so the numbers are not overstated.
+**Latest run: 118/118 prompts got the expected decision, 12/12 identity groups got identical decisions, 7/7 code cases correct.** 50 of the prompts also went through the model classifier (Claude Sonnet via the local CLI). Full table in [`eval/RESULTS.md`](eval/RESULTS.md). That file states whether the model layer ran or only the rule layer, so the numbers are not overstated.
 
 **Limits we know about:** the eval tests the allow/block decision, not whether the designer's wording differs subtly between identities. The lists of traits and groups are a sample, not every group. The model classifier can still make mistakes that the rule layer does not catch.
 
@@ -142,7 +142,8 @@ The harness talks to any OpenAI-compatible chat endpoint and tries providers in 
 All code in this repo was written today, during the buildathon, with Claude Code (Claude Fable 5.2) as the coding agent.
 
 - Next.js, React, TypeScript
+- three.js (MIT) for 3D games, bundled into one file at `public/vendor/three.iife.min.js` and served from our own origin, because the sandbox blocks every other network request
 - Vercel (hosting) and Vercel Blob (published games and lesson memory)
 - Models: Claude Sonnet through the local Claude Code CLI for local builds; Google Gemini and/or Groq through their OpenAI-compatible endpoints when a key is configured
 
-No game assets, images or sound files are used anywhere. Games are drawn with canvas shapes by the generated code.
+No game assets, images, models or sound files are used anywhere. 2D games are drawn with canvas shapes and 3D worlds are built from primitive shapes, all by the generated code.

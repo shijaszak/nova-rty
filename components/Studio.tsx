@@ -29,6 +29,12 @@ const GENRES: { name: string; hint: string; prompt: string }[] = [
   { name: 'Platformer', hint: 'run and jump', prompt: 'A single-screen platformer: a young mountaineer jumps between moving ledges to collect five flags while avoiding rolling snowballs' },
 ];
 
+const ADVENTURES: { name: string; hint: string; prompt: string }[] = [
+  { name: 'Island relic hunt', hint: 'explore and collect', prompt: 'A 3D adventure: an explorer roams a small low-poly island, collecting five glowing relics hidden among palms and ruins while stone guardians patrol, then reaches a lighthouse to escape' },
+  { name: 'Sky temple climb', hint: 'jump between platforms', prompt: 'A 3D adventure: a young monk jumps across floating stone platforms high in the clouds, gathering four golden bells while wind spirits drift past, then enters the temple gate at the top' },
+  { name: 'Crystal cave escape', hint: 'find the way out', prompt: 'A 3D adventure: a miner with a lantern explores a dark crystal cave, collecting six power crystals while avoiding slow rock crawlers, then powers the lift to escape' },
+];
+
 const EXAMPLES = [
   'A lighthouse keeper catches falling stars in a lantern while dodging storm clouds',
   'A paper boat steers down a rainy street gutter, collecting leaves and avoiding drains',
@@ -62,6 +68,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
   const [parentError, setParentError] = useState<string | null>(null);
   const [needsClick, setNeedsClick] = useState(false);
   const [turns, setTurns] = useState<string[]>([]);
+  const [mode, setMode] = useState<'2d' | '3d'>('3d');
 
   const frameRef = useRef<HTMLIFrameElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -130,7 +137,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       // 1. Guardrail + memory + design
       upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: screening the prompt', status: 'running' });
       type DesignRes = { ok: boolean; error?: string; blocked?: boolean; verdict?: { category: string; reason: string; layer: string }; spec?: GameSpec; lessons?: Lesson[]; model?: string };
-      const d = await postJson<DesignRes>('/api/design', { prompt: text, parentId, base: base ? { spec: base.spec, code: base.code, sig: base.sig } : undefined }, ac.signal);
+      const d = await postJson<DesignRes>('/api/design', { prompt: text, parentId, mode, base: base ? { spec: base.spec, code: base.code, sig: base.sig } : undefined }, ac.signal);
       if (!d.data.ok || !d.data.spec) {
         if (d.data.blocked) {
           upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: prompt blocked', status: 'fail', detail: `${d.data.verdict?.reason ?? d.data.error} (category: ${d.data.verdict?.category}, checked by: ${d.data.verdict?.layer})` });
@@ -158,7 +165,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       });
 
       // 2. Code + static verification loop (server side)
-      upsert({ id: 'code', kind: 'code', title: 'Programmer: writing the game, then static verification', status: 'running', detail: 'This is the slow step, usually 20 to 60 seconds.' });
+      upsert({ id: 'code', kind: 'code', title: 'Programmer: writing the game, then static verification', status: 'running', detail: s.dimension === '3d' ? 'This is the slow step. A 3D world usually takes 1 to 2 minutes.' : 'This is the slow step, usually 20 to 60 seconds.' });
       type CodeRes = { ok: boolean; error?: string; code?: string; sig?: string; notes?: string[]; attempts?: number; model?: string };
       const c = await postJson<CodeRes>('/api/code', { spec: s, parentId, base: base ? { code: base.code, sig: base.sig } : undefined }, ac.signal);
       if (!c.data.ok || !c.data.code || !c.data.sig) {
@@ -305,16 +312,20 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         )}
         {!parent && !editing && rows.length === 0 && (
           <>
-            <h2>Start from a popular genre</h2>
+            <div className="modes" role="tablist">
+              <button className={mode === '3d' ? 'on' : ''} onClick={() => setMode('3d')} disabled={running}>3D adventure</button>
+              <button className={mode === '2d' ? 'on' : ''} onClick={() => setMode('2d')} disabled={running}>2D arcade</button>
+            </div>
+            <h2>{mode === '3d' ? 'Start from a popular adventure style' : 'Start from a popular genre'}</h2>
             <div className="genres">
-              {GENRES.map((g) => (
+              {(mode === '3d' ? ADVENTURES : GENRES).map((g) => (
                 <button key={g.name} onClick={() => setPrompt(g.prompt)} disabled={running}><strong>{g.name}</strong><span>{g.hint}</span></button>
               ))}
             </div>
-            <h2>Or try an idea</h2>
+            {mode === '2d' && <h2>Or try an idea</h2>}
           </>
         )}
-        {!parent && !editing && rows.length === 0 && (
+        {!parent && !editing && rows.length === 0 && mode === '2d' && (
           <div className="examples">
             {EXAMPLES.map((ex) => (
               <button key={ex} onClick={() => setPrompt(ex)} disabled={running}>{ex}</button>
@@ -365,7 +376,7 @@ export default function Studio({ remixId }: { remixId: string | null }) {
         {spec && (
           <div className="speccard">
             <div className="swatches">{spec.palette.map((c) => <i key={c} style={{ background: c }} />)}</div>
-            <strong>{spec.title}</strong> <span className="muted">{spec.genre}</span>
+            <strong>{spec.title}</strong> <span className="muted">{spec.dimension === '3d' ? '3D · ' : ''}{spec.genre}</span>
             <div className="muted">{spec.tagline}</div>
             <div className="keys">{spec.controls.map((c) => <kbd key={c.code}>{c.code.replace('Arrow', '').replace('Key', '')}: {c.action}</kbd>)}<kbd>Space: start</kbd></div>
           </div>

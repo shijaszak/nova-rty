@@ -70,6 +70,7 @@ export async function saveGame(game: PublishedGame): Promise<void> {
     genre: game.spec.genre,
     parentId: game.parentId,
     palette: game.spec.palette,
+    dimension: game.spec.dimension ?? '2d',
   };
   await writeRecord(`games/${game.id}.json`, game);
   await writeRecord(`meta/${invTs(Date.parse(game.createdAt))}-${game.id}.json`, meta);

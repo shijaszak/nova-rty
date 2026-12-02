@@ -27,7 +27,7 @@ export default async function Gallery() {
             <div className="meta">
               <strong>{g.title}</strong>
               <span className="muted">{g.tagline}</span>
-              <span className="tags"><i>{g.genre}</i>{g.parentId && <i>remix</i>}</span>
+              <span className="tags">{g.dimension === '3d' && <i>3D</i>}<i>{g.genre}</i>{g.parentId && <i>remix</i>}</span>
             </div>
           </Link>
         ))}

@@ -11,7 +11,7 @@ export const maxDuration = 120;
 // Step 1 of the loop: guardrail the prompt, recall memory, design the game.
 export async function POST(req: Request) {
   if (rateLimited(req)) return fail(429, 'Too many requests from this address. Wait a few minutes.');
-  const body = (await req.json().catch(() => ({}))) as { prompt?: unknown; parentId?: unknown; base?: { spec?: GameSpec; code?: unknown; sig?: unknown } };
+  const body = (await req.json().catch(() => ({}))) as { prompt?: unknown; parentId?: unknown; mode?: unknown; base?: { spec?: GameSpec; code?: unknown; sig?: unknown } };
   const prompt = typeof body.prompt === 'string' ? body.prompt.trim() : '';
   if (providers().length === 0) {
     return fail(503, 'No AI model key is configured on this server, so the agents cannot run.', { noModel: true });
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   }
   try {
     const lessons = await recentLessons(8).catch(() => []);
-    const { spec, model } = await designGame(prompt, parent ? { spec: parent.spec } : undefined, Boolean(body.base));
+    const { spec, model } = await designGame(prompt, parent ? { spec: parent.spec } : undefined, Boolean(body.base), body.mode === '3d' ? '3d' : '2d');
     return NextResponse.json({ ok: true, verdict, spec, lessons, model, parentTitle: parent?.spec.title ?? null });
   } catch (err) {
     return failFrom(err);

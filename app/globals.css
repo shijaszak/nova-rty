@@ -112,3 +112,6 @@ blockquote { margin: 0 0 10px; padding: 10px 14px; border-left: 3px solid var(--
 .turns b { font: 700 11px var(--mono); color: var(--accent); margin-right: 6px; }
 .actions { gap: 10px; }
 .actions .count { margin-left: auto; }
+.modes { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; padding: 3px; margin-top: 18px; background: var(--panel); }
+.modes button { border: 0; background: transparent; color: var(--muted); padding: 6px 14px; border-radius: 7px; }
+.modes button.on { background: var(--accent); color: var(--accent-ink); font-weight: 650; }
