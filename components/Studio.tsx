@@ -155,6 +155,12 @@ export default function Studio({ remixId }: { remixId: string | null }) {
       for (let round = 1; round <= MAX_ROUNDS; round++) {
         const pid = `play${round}`;
         upsert({ id: pid, kind: 'playtest', title: `Playtest bot: round ${round}`, status: 'running', detail: 'The bot is playing the game on the right. Keep this tab in front.' });
+        // Browsers pause animation in hidden tabs, which would fail a healthy game. Wait until the tab is visible.
+        while (document.hidden) {
+          setBotLine('Paused: bring this tab to the front so the bot can play');
+          await new Promise((r) => setTimeout(r, 400));
+          if (ac.signal.aborted) throw new DOMException('Stopped', 'AbortError');
+        }
         setBotLine('Bot is playing');
         const report = await runPlaytest(frameRef.current!, buildSrcdoc(code), s, { signal: ac.signal, onProgress: setBotLine });
         setBotLine(null);
