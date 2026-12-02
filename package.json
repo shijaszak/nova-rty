@@ -1,0 +1,23 @@
+{
+  "name": "nova-rty",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3016",
+    "build": "next build",
+    "start": "next start",
+    "eval": "node --env-file-if-exists=.env.local scripts/eval-guardrails.ts"
+  },
+  "dependencies": {
+    "@vercel/blob": "latest",
+    "next": "latest",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "typescript": "latest"
+  }
+}

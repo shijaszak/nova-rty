@@ -1,0 +1,349 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { buildSrcdoc } from '@/lib/sandbox.ts';
+import { failureText, runPlaytest } from '@/lib/playtest.ts';
+import type { BuildStep, Check, GameSpec, Lesson, PlaytestReport, PublishedGame } from '@/lib/types.ts';
+
+const MAX_ROUNDS = 3;
+
+type Row = {
+  id: string;
+  kind: BuildStep['kind'];
+  title: string;
+  status: 'running' | 'ok' | 'fail';
+  detail?: string;
+  list?: string[];
+  checks?: Check[];
+};
+
+type Phase = 'idle' | 'running' | 'passed' | 'failed' | 'blocked' | 'stopped';
+
+const EXAMPLES = [
+  'A lighthouse keeper catches falling stars in a lantern while dodging storm clouds',
+  'A paper boat steers down a rainy street gutter, collecting leaves and avoiding drains',
+  'A grandmother on a scooter delivers tiffin boxes through traffic before lunch gets cold',
+];
+
+async function postJson<T>(url: string, body: unknown, signal: AbortSignal): Promise<{ status: number; data: T }> {
+  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
+  let data: T;
+  try {
+    data = (await res.json()) as T;
+  } catch {
+    data = { ok: false, error: `The server returned an unreadable response (HTTP ${res.status}).` } as T;
+  }
+  return { status: res.status, data };
+}
+
+export default function Studio({ remixId }: { remixId: string | null }) {
+  const [prompt, setPrompt] = useState('');
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [rows, setRows] = useState<Row[]>([]);
+  const [spec, setSpec] = useState<GameSpec | null>(null);
+  const [build, setBuild] = useState<{ code: string; sig: string; report: PlaytestReport; model: string } | null>(null);
+  const [botLine, setBotLine] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState<string | null>(null);
+  const [health, setHealth] = useState<{ modelReady: boolean; models: string[]; lessons: Lesson[] } | null>(null);
+  const [parent, setParent] = useState<PublishedGame | null>(null);
+  const [parentError, setParentError] = useState<string | null>(null);
+  const [needsClick, setNeedsClick] = useState(false);
+
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const logRef = useRef<BuildStep[]>([]);
+
+  useEffect(() => {
+    fetch('/api/health').then((r) => r.json()).then(setHealth).catch(() => setHealth(null));
+  }, [published]);
+
+  useEffect(() => {
+    if (!remixId) return;
+    fetch(`/api/games/${remixId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.ok) {
+          setParent(d.game);
+          if (frameRef.current) frameRef.current.srcdoc = buildSrcdoc(d.game.code);
+          setNeedsClick(true);
+        } else setParentError(d.error || 'Game not found.');
+      })
+      .catch(() => setParentError('Could not load the game to remix.'));
+  }, [remixId]);
+
+  const upsert = useCallback((row: Row) => {
+    setRows((prev) => {
+      const i = prev.findIndex((r) => r.id === row.id);
+      if (i === -1) return [...prev, row];
+      const next = prev.slice();
+      next[i] = { ...prev[i], ...row };
+      return next;
+    });
+    if (row.status !== 'running') {
+      logRef.current.push({ kind: row.kind, ok: row.status === 'ok', summary: `${row.title}${row.detail ? ` - ${row.detail}` : ''}`.slice(0, 400), at: new Date().toISOString() });
+    }
+  }, []);
+
+  const stop = () => abortRef.current?.abort();
+
+  const run = async () => {
+    const text = prompt.trim();
+    if (!text || phase === 'running') return;
+    const ac = new AbortController();
+    abortRef.current = ac;
+    logRef.current = [];
+    setRows([]);
+    setSpec(null);
+    setBuild(null);
+    setPublished(null);
+    setPublishError(null);
+    setConfirming(false);
+    setNeedsClick(false);
+    setPhase('running');
+    const parentId = parent?.id ?? null;
+
+    try {
+      // 1. Guardrail + memory + design
+      upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: screening the prompt', status: 'running' });
+      type DesignRes = { ok: boolean; error?: string; blocked?: boolean; verdict?: { category: string; reason: string; layer: string }; spec?: GameSpec; lessons?: Lesson[]; model?: string };
+      const d = await postJson<DesignRes>('/api/design', { prompt: text, parentId }, ac.signal);
+      if (!d.data.ok || !d.data.spec) {
+        if (d.data.blocked) {
+          upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: prompt blocked', status: 'fail', detail: `${d.data.verdict?.reason ?? d.data.error} (category: ${d.data.verdict?.category}, checked by: ${d.data.verdict?.layer})` });
+          setPhase('blocked');
+        } else {
+          upsert({ id: 'guard', kind: 'guardrail', title: 'Could not start', status: 'fail', detail: d.data.error });
+          setPhase('failed');
+        }
+        return;
+      }
+      const s = d.data.spec;
+      upsert({ id: 'guard', kind: 'guardrail', title: 'Guardrail: prompt allowed', status: 'ok', detail: 'Passed the rule layer and the model classifier.' });
+      const lessons = d.data.lessons ?? [];
+      upsert({
+        id: 'memory', kind: 'memory', status: 'ok',
+        title: `Memory: ${lessons.length} lesson${lessons.length === 1 ? '' : 's'} recalled`,
+        detail: lessons.length ? 'Learned from earlier builds that failed playtesting. Given to the programmer agent:' : 'No lessons stored yet. They are written when a playtest fails and gets fixed.',
+        list: lessons.map((l) => l.text),
+      });
+      setSpec(s);
+      upsert({
+        id: 'design', kind: 'design', status: 'ok',
+        title: `Designer: "${s.title}"`,
+        detail: `${s.description} Controls: ${s.controls.map((c) => `${c.code} (${c.action})`).join(', ')}.${s.originalityNote ? ` Note: ${s.originalityNote}` : ''}`,
+      });
+
+      // 2. Code + static verification loop (server side)
+      upsert({ id: 'code', kind: 'code', title: 'Programmer: writing the game, then static verification', status: 'running', detail: 'This is the slow step, usually 20 to 60 seconds.' });
+      type CodeRes = { ok: boolean; error?: string; code?: string; sig?: string; notes?: string[]; attempts?: number; model?: string };
+      const c = await postJson<CodeRes>('/api/code', { spec: s, parentId }, ac.signal);
+      if (!c.data.ok || !c.data.code || !c.data.sig) {
+        upsert({ id: 'code', kind: 'code', title: 'Programmer: no runnable code', status: 'fail', detail: c.data.error, list: c.data.notes });
+        setPhase('failed');
+        return;
+      }
+      let code = c.data.code;
+      let sig = c.data.sig;
+      const model = c.data.model ?? 'unknown';
+      upsert({ id: 'code', kind: 'code', title: `Programmer: code verified in ${c.data.attempts} attempt${c.data.attempts === 1 ? '' : 's'}`, status: 'ok', detail: `Model: ${model}`, list: c.data.notes });
+
+      // 3. Playtest -> fix loop (bot plays in this browser, inside the sandbox)
+      for (let round = 1; round <= MAX_ROUNDS; round++) {
+        const pid = `play${round}`;
+        upsert({ id: pid, kind: 'playtest', title: `Playtest bot: round ${round}`, status: 'running', detail: 'The bot is playing the game on the right. Keep this tab in front.' });
+        setBotLine('Bot is playing');
+        const report = await runPlaytest(frameRef.current!, buildSrcdoc(code), s, { signal: ac.signal, onProgress: setBotLine });
+        setBotLine(null);
+        const failed = report.checks.filter((k) => !k.ok);
+        if (report.passed) {
+          upsert({ id: pid, kind: 'playtest', title: `Playtest bot: round ${round} passed`, status: 'ok', detail: `All ${report.checks.length} checks passed in ${(report.durationMs / 1000).toFixed(1)}s.`, checks: report.checks });
+          setBuild({ code, sig, report, model });
+          if (frameRef.current) frameRef.current.srcdoc = buildSrcdoc(code);
+          setNeedsClick(true);
+          setPhase('passed');
+          return;
+        }
+        upsert({ id: pid, kind: 'playtest', title: `Playtest bot: round ${round} failed`, status: 'fail', detail: `${failed.length} of ${report.checks.length} checks failed.`, checks: report.checks });
+        if (round === MAX_ROUNDS) {
+          upsert({ id: 'giveup', kind: 'playtest', title: 'Stopped: not verified', status: 'fail', detail: `The game still fails after ${MAX_ROUNDS} playtest rounds, so it is not marked as working and cannot be published. Try rewording the prompt.` });
+          setPhase('failed');
+          return;
+        }
+        const fid = `fix${round}`;
+        upsert({ id: fid, kind: 'fix', title: `Debugger: repairing from the bot's report`, status: 'running' });
+        type FixRes = { ok: boolean; error?: string; code?: string; sig?: string; lesson?: string | null; lessonSaved?: boolean };
+        const f = await postJson<FixRes>('/api/fix', { spec: s, code, sig, failure: failureText(report) }, ac.signal);
+        if (!f.data.ok || !f.data.code || !f.data.sig) {
+          upsert({ id: fid, kind: 'fix', title: 'Debugger: repair failed', status: 'fail', detail: f.data.error });
+          setPhase('failed');
+          return;
+        }
+        code = f.data.code;
+        sig = f.data.sig;
+        upsert({
+          id: fid, kind: 'fix', status: 'ok', title: 'Debugger: patched and re-verified',
+          detail: f.data.lesson ? `Lesson ${f.data.lessonSaved ? 'saved to memory' : 'learned (could not be saved)'}: ${f.data.lesson}` : 'No reusable lesson was extracted.',
+        });
+      }
+    } catch (err) {
+      setBotLine(null);
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        upsert({ id: 'stopped', kind: 'playtest', title: 'Stopped by you', status: 'fail', detail: 'The agents were halted. Nothing was published.' });
+        setPhase('stopped');
+      } else {
+        upsert({ id: 'crash', kind: 'code', title: 'Something went wrong', status: 'fail', detail: err instanceof Error ? err.message : String(err) });
+        setPhase('failed');
+      }
+    }
+  };
+
+  const publish = async () => {
+    if (!build || !spec) return;
+    setPublishing(true);
+    setPublishError(null);
+    try {
+      const res = await fetch('/api/publish', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ confirm: true, prompt: prompt.trim(), spec, code: build.code, sig: build.sig, playtest: build.report, steps: logRef.current, parentId: parent?.id ?? null, model: build.model }),
+      });
+      const data = await res.json();
+      if (data.ok) setPublished(data.id);
+      else setPublishError(data.error || 'Publishing failed.');
+    } catch {
+      setPublishError('Publishing failed: network error.');
+    } finally {
+      setPublishing(false);
+      setConfirming(false);
+    }
+  };
+
+  const focusGame = () => {
+    setNeedsClick(false);
+    frameRef.current?.focus();
+    frameRef.current?.contentWindow?.postMessage({ __bot: true, type: 'focus' }, '*');
+  };
+
+  const running = phase === 'running';
+  const hasGame = running || phase === 'passed' || !!parent || rows.some((r) => r.kind === 'playtest');
+
+  return (
+    <div className="studio">
+      <section className="left">
+        <h1>{parent ? <>Remix <em>{parent.spec.title}</em></> : <>Prompt a game into existence</>}</h1>
+        <p className="lede">
+          {parent
+            ? 'Say what should change. The agents redesign it, rewrite the code, playtest it again, and you publish it as a new game.'
+            : 'Describe a game. A designer agent specs it, a programmer agent writes it, a bot playtests it in a sandbox, and a debugger agent fixes what the bot finds. You decide whether to publish.'}
+        </p>
+        {health && !health.modelReady && (
+          <div className="banner warn">No AI model key is configured on this server, so the agents cannot run yet. Published games in the gallery still play.</div>
+        )}
+        {parentError && <div className="banner warn">{parentError}</div>}
+
+        <textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value.slice(0, 600))}
+          placeholder={parent ? 'For example: make it night time, add a shield pickup, and speed everything up' : 'For example: a paper boat steers down a rainy street gutter...'}
+          rows={4}
+          disabled={running}
+          aria-label="Game prompt"
+        />
+        <div className="actions">
+          {!running ? (
+            <button className="primary" onClick={run} disabled={!prompt.trim()}>{parent ? 'Build the remix' : 'Build the game'}</button>
+          ) : (
+            <button className="stop" onClick={stop}>Stop the agents</button>
+          )}
+          <span className="count">{prompt.length}/600</span>
+        </div>
+        {!parent && rows.length === 0 && (
+          <div className="examples">
+            {EXAMPLES.map((ex) => (
+              <button key={ex} onClick={() => setPrompt(ex)} disabled={running}>{ex}</button>
+            ))}
+          </div>
+        )}
+
+        {rows.length > 0 && (
+          <ol className="timeline" aria-live="polite">
+            {rows.map((r) => (
+              <li key={r.id} className={r.status}>
+                <span className="dot" aria-hidden />
+                <div>
+                  <div className="rt">{r.title}</div>
+                  {r.detail && <div className="rd">{r.detail}</div>}
+                  {r.list && r.list.length > 0 && <ul className="rl">{r.list.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+                  {r.checks && (
+                    <ul className="checks">
+                      {r.checks.map((k) => (
+                        <li key={k.id} className={k.ok ? 'ok' : 'fail'} title={k.detail}>
+                          <b>{k.ok ? 'PASS' : 'FAIL'}</b> {k.label}{!k.ok && <span> - {k.detail}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {rows.length === 0 && health && health.lessons.length > 0 && (
+          <details className="memory">
+            <summary>Harness memory: {health.lessons.length} lessons learned from failed playtests</summary>
+            <ul>{health.lessons.map((l, i) => <li key={i}>{l.text}</li>)}</ul>
+          </details>
+        )}
+      </section>
+
+      <section className="right">
+        <div className={`stage ${hasGame ? '' : 'empty'}`}>
+          <iframe ref={frameRef} sandbox="allow-scripts" title="Game sandbox" />
+          {!hasGame && <div className="placeholder">Your game appears here.<br />You will watch the bot play it before you do.</div>}
+          {botLine && <div className="botbadge"><span className="pulse" /> BOT PLAYTEST: {botLine}</div>}
+          {needsClick && !running && <button className="clicktoplay" onClick={focusGame}>Click to play</button>}
+        </div>
+
+        {spec && (
+          <div className="speccard">
+            <div className="swatches">{spec.palette.map((c) => <i key={c} style={{ background: c }} />)}</div>
+            <strong>{spec.title}</strong> <span className="muted">{spec.genre}</span>
+            <div className="muted">{spec.tagline}</div>
+            <div className="keys">{spec.controls.map((c) => <kbd key={c.code}>{c.code.replace('Arrow', '').replace('Key', '')}: {c.action}</kbd>)}<kbd>Space: start</kbd></div>
+          </div>
+        )}
+
+        {phase === 'passed' && build && !published && (
+          <div className="publish">
+            {!confirming ? (
+              <>
+                <div>Passed all {build.report.checks.length} playtest checks. It is private until you publish it.</div>
+                <button className="primary" onClick={() => setConfirming(true)}>Publish to the gallery</button>
+              </>
+            ) : (
+              <>
+                <div><strong>Publish publicly?</strong> Anyone with the link will be able to play and remix this game, and your prompt will be shown with it.</div>
+                <div className="row">
+                  <button className="primary" onClick={publish} disabled={publishing}>{publishing ? 'Publishing...' : 'Yes, publish'}</button>
+                  <button onClick={() => setConfirming(false)} disabled={publishing}>Cancel</button>
+                </div>
+              </>
+            )}
+            {publishError && <div className="banner warn">{publishError}</div>}
+          </div>
+        )}
+        {published && (
+          <div className="publish done">
+            <div>Published.</div>
+            <Link className="primary btn" href={`/play/${published}`}>Open the public page</Link>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
