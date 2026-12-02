@@ -1,6 +1,6 @@
 # NOVA Forge
 
-**Live link:** https://nova-forge.vercel.app
+**Live link:** https://nova-rty.vercel.app
 **Demo video:** _to be added before 7:00 PM_
 
 RTY Buildathon #2 entry · `roadtoycmu` · **Track 01: A popular game**
