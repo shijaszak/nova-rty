@@ -118,7 +118,7 @@ Every check reports what the bot observed (for example "the game registered 0 in
 - The bot tests keyboard play. Touch controls are generated but not bot-tested.
 - The bot can tell that a game runs, responds and is fair at the start. It cannot tell whether it is fun.
 - The playtest runs in the builder's browser, so a published report is that browser's result. Keep the tab in front while the bot plays.
-- Free model tiers have rate limits; a busy moment can make a build fail with a clear error.
+- The live site uses a free model tier. When Google's models are busy, a 3D build can take 3 to 5 minutes, or fail with a clear error; try again if so. On Claude Sonnet (local) the same build takes about 2.5 minutes.
 
 ## How to run it
 
@@ -136,7 +136,7 @@ Without `BLOB_READ_WRITE_TOKEN`, published games and lessons are stored in a loc
 
 ## Models
 
-The harness talks to any OpenAI-compatible chat endpoint and tries providers in order, falling through if one is rate limited. The live site lists the model it is using at `/api/health`, and each published game records the model that built it.
+The live site runs on **Google Gemini** (free tier), trying `gemini-3.8-flash`, then 3.7, 3.6, 3.5 and 3.5-flash-lite, with a second pass if all are busy. The harness talks to any OpenAI-compatible chat endpoint and tries providers in order, falling through if one is rate limited or overloaded. The live site lists the model it is using at `/api/health`, and each published game records the model that built it.
 
 ## What we used
 
