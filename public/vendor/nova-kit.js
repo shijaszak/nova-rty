@@ -59,6 +59,50 @@
   NOVA.toon = toon;
   NOVA.outlined = outlined;
 
+  // ---------- sound: soft synthesised effects and an announcer voice ----------
+  var SFX = (function () {
+    var ctx = null, master = null, last = {}, noiseBuf = null;
+    function ensure() {
+      if (ctx) return ctx;
+      try { var AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.55; var comp = ctx.createDynamicsCompressor(); master.connect(comp); comp.connect(ctx.destination);
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); var d = noiseBuf.getChannelData(0), b = 0; for (var i = 0; i < d.length; i++) { b = b * 0.92 + (Math.random() * 2 - 1) * 0.08; d[i] = b * 3; }
+      } catch (e) { ctx = null; }
+      return ctx;
+    }
+    ['keydown', 'pointerdown'].forEach(function (ev) { window.addEventListener(ev, function () { var c = ensure(); if (c && c.state === 'suspended') c.resume(); }, true); });
+    function ok() { return ctx && ctx.state === 'running'; }
+    function gate(k, ms) { var n = performance.now(); if (last[k] && n - last[k] < ms) return false; last[k] = n; return true; }
+    function tone(type, f0, f1, dur, vol, delay, lp) {
+      if (!ok()) return; var t = ctx.currentTime + (delay || 0), o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+      f.type = 'lowpass'; f.frequency.value = lp || 1800; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.014); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+    }
+    function air(dur, vol, lp0, lp1, delay) {
+      if (!ok()) return; var t = ctx.currentTime + (delay || 0), n = ctx.createBufferSource(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+      n.buffer = noiseBuf; n.loop = true; f.type = 'lowpass'; f.Q.value = 0.7; f.frequency.setValueAtTime(lp0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, lp1), t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      n.connect(f); f.connect(g); g.connect(master); n.start(t); n.stop(t + dur + 0.05);
+    }
+    var api = {
+      hit: function (power) { if (!gate('hit', 50)) return; var p = power === undefined ? 0.5 : power; tone('sine', 170 + 70 * p, 46, 0.17 + 0.1 * p, 0.6, 0, 800); tone('triangle', 480, 170, 0.07, 0.14, 0, 2200); air(0.08, 0.1, 1300, 260); },
+      block: function () { if (!gate('block', 60)) return; tone('triangle', 820, 520, 0.09, 0.16, 0, 2600); tone('sine', 280, 190, 0.09, 0.22, 0, 900); },
+      whoosh: function () { if (!gate('whoosh', 90)) return; air(0.17, 0.09, 420, 2400); },
+      blast: function () { if (!gate('blast', 90)) return; tone('sine', 300, 900, 0.24, 0.22, 0, 2400); tone('triangle', 150, 84, 0.32, 0.24, 0, 700); air(0.28, 0.07, 700, 2800); },
+      boom: function () { if (!gate('boom', 120)) return; tone('sine', 112, 30, 0.65, 0.75, 0, 420); tone('sine', 220, 60, 0.3, 0.25, 0, 700); air(0.5, 0.16, 900, 110); },
+      bell: function () { if (!gate('bell', 300)) return; tone('sine', 880, 876, 1.3, 0.22, 0, 5000); tone('sine', 1320, 1314, 0.9, 0.1, 0, 5000); tone('sine', 440, 438, 1.1, 0.1, 0, 3000); },
+      ko: function () { tone('sine', 520, 96, 0.95, 0.32, 0, 1600); tone('sine', 110, 30, 0.9, 0.7, 0.05, 400); air(0.7, 0.14, 1200, 100, 0.05); },
+      say: function (text) {
+        try { var s = window.speechSynthesis; if (!s) return; var line = String(text).replace(/k\.?\s*o\.?/i, 'knockout').toLowerCase(); var u = new SpeechSynthesisUtterance(line);
+          var vs = s.getVoices(), pick = null; ['Daniel', 'Google UK English Male', 'Arthur', 'Alex', 'Aaron'].some(function (n) { pick = vs.filter(function (v) { return v.name.indexOf(n) === 0; })[0]; return !!pick; });
+          if (!pick) pick = vs.filter(function (v) { return /^en/i.test(v.lang); })[0]; if (pick) u.voice = pick;
+          u.pitch = 0.55; u.rate = 0.92; u.volume = 0.95; s.cancel(); s.speak(u); } catch (e) {}
+      },
+    };
+    return api;
+  })();
+  NOVA.sfx = SFX;
+
   // ---------- fighter ----------
   // Faces -Z at rotation.y = 0? No: faces +Z in local space. Turn it with fighter.face(dx, dz).
   NOVA.createFighter = function (o) {
@@ -147,7 +191,7 @@
     api.kind = 'fighter'; api.height = 1.9 * scale; api.radius = 0.5 * bulk * scale;
     api.pose = function (name) { if (st.pose !== name) { st.pose = name; if (name === 'punch' || name === 'kick') st.attackT = 0; } return api; };
     api.getPose = function () { return st.pose; };
-    api.attack = function (name) { st.pose = name || 'punch'; st.attackT = 0; return api; };
+    api.attack = function (name) { st.pose = name || 'punch'; st.attackT = 0; SFX.whoosh(); return api; };
     api.face = function (dx, dz) { if (dx * dx + dz * dz > 1e-6) { var want = Math.atan2(dx, dz), d = want - root.rotation.y; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; root.rotation.y += d * 0.3; } return api; };
     api.forward = function (out) { return (out || new T.Vector3()).set(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y)); };
     api.handPosition = function (out) { out = out || new T.Vector3(); aR.userData.hand.getWorldPosition(out); return out; };
@@ -157,7 +201,6 @@
       if (st.aura) { root.remove(st.aura); st.aura = null; }
       st.auraColor = color; if (color === null || color === undefined) return api;
       var g = new T.Group(); var pw = power || 1;
-      for (var i = 0; i < 3; i++) { var m = new T.Mesh(new T.ConeGeometry(0.75 + i * 0.2, 2.9 + i * 0.5, 9, 1, true), new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.11 - i * 0.025, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); m.position.y = 1.35 + i * 0.2; g.add(m); }
       var gl = NOVA.glow(color, 3.4 * pw); gl.position.set(0, 1.0, -0.5); gl.material.opacity = 0.2; g.add(gl);
       var parts = []; for (var j = 0; j < 16; j++) { var pp = NOVA.glow(color, 0.22); pp.userData.o = Math.random(); pp.userData.a = Math.random() * 6.28; pp.userData.r = 0.5 + Math.random() * 0.5; g.add(pp); parts.push(pp); }
       var mc = new T.Mesh(new T.PlaneGeometry(4.6, 4.6), new T.MeshBasicMaterial({ map: runeTexture(), color: color, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); mc.rotation.x = -Math.PI / 2; mc.position.y = 0.07; mc.userData.circle = true; g.add(mc); g.userData.circle = mc;
@@ -229,10 +272,10 @@
   function createFx(scene, world) {
     var fx = { blasts: [] }, parts = [], beams = [], rings = [], texts = [];
     function particle(pos, vel, color, size, life, grow) { var s = NOVA.glow(color, size); s.position.copy(pos); scene.add(s); parts.push({ s: s, v: vel, life: life, max: life, size: size, grow: grow || 0 }); }
-    fx.sparks = function (pos, color, count, speed) { for (var i = 0; i < (count || 10); i++) { var v = new T.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar((speed || 7) * (0.4 + Math.random() * 0.8)); particle(pos, v, color, 0.35, 0.35 + Math.random() * 0.3); } };
+    fx.sparks = function (pos, color, count, speed) { SFX.hit(Math.min(1, (count || 10) / 22)); for (var i = 0; i < (count || 10); i++) { var v = new T.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar((speed || 7) * (0.4 + Math.random() * 0.8)); particle(pos, v, color, 0.35, 0.35 + Math.random() * 0.3); } };
     fx.burst = function (pos, color, size) { particle(pos, new T.Vector3(), color, size || 2, 0.25, 6); };
     fx.explosion = function (pos, color, size) {
-      size = size || 3; particle(pos, new T.Vector3(), 0xffffff, size * 0.9, 0.18, size * 6); particle(pos, new T.Vector3(), color, size * 1.4, 0.45, size * 5);
+      size = size || 3; SFX.boom(); particle(pos, new T.Vector3(), 0xffffff, size * 0.9, 0.18, size * 6); particle(pos, new T.Vector3(), color, size * 1.4, 0.45, size * 5);
       fx.sparks(pos, color, 16, 11); if (size >= 2) for (var li = 0; li < 3; li++) { var la = Math.random() * 6.28; fx.lightning(pos.clone(), new T.Vector3(pos.x + Math.cos(la) * size * 1.2, pos.y + (Math.random() - 0.2) * size, pos.z + Math.sin(la) * size * 1.2), color, 0.05); } fx.shockwave(new T.Vector3(pos.x, Math.max(0.06, pos.y * 0.2), pos.z), color, size * 1.6);
       var sh = new T.Mesh(new T.SphereGeometry(0.5, 14, 10), new T.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.6, blending: T.AdditiveBlending, depthWrite: false })); sh.position.copy(pos); scene.add(sh); rings.push({ m: sh, life: 0.35, max: 0.35, to: size * 1.6, sphere: true });
       if (world) world.shake(Math.min(0.9, size * 0.14));
@@ -245,7 +288,7 @@
       g.position.copy(o.from); scene.add(g);
       var b = { position: g.position, velocity: o.dir.clone().normalize().multiplyScalar(o.speed || 26), radius: size, life: o.life || 2.2, color: color, owner: o.owner || 'player', damage: o.damage || 10, alive: true, g: g, size: size, home: o.home || null, turn: o.turn || 0 };
       b.kill = function (silent) { if (!b.alive) return; b.alive = false; scene.remove(g); if (!silent) fx.explosion(g.position.clone(), color, size * 4); };
-      fx.blasts.push(b); fx.burst(o.from, color, size * 3); return b;
+      fx.blasts.push(b); fx.burst(o.from, color, size * 3); SFX.blast(); return b;
     };
     fx.beam = function (from, to, color, width, life) {
       var d = new T.Vector3().subVectors(to, from), len = d.length(); if (len < 0.01) return;
@@ -317,7 +360,7 @@
     hud.setBars = function (o) { if (o.health !== undefined) hp.fill.style.width = Math.max(0, Math.min(1, o.health)) * 100 + '%'; if (o.energy !== undefined) en.fill.style.width = Math.max(0, Math.min(1, o.energy)) * 100 + '%'; if (o.healthLabel) hp.lab.textContent = o.healthLabel; if (o.energyLabel) en.lab.textContent = o.energyLabel; };
     hud.setBoss = function (name, frac) { if (name === null || name === undefined) { boss.style.display = 'none'; return; } boss.style.display = 'block'; bossLab.textContent = name; bossFill.style.width = Math.max(0, Math.min(1, frac)) * 100 + '%'; };
     hud.setInfo = function (text) { info.innerHTML = String(text).replace(/</g, '&lt;').replace(/\n/g, '<br>'); };
-    hud.banner = function (text, ms, color) { banner.textContent = text; banner.style.color = color || '#ffe14a'; banner.style.opacity = '1'; banner.style.transform = 'scale(1)'; clearTimeout(bannerTimer); bannerTimer = setTimeout(function () { banner.style.opacity = '0'; banner.style.transform = 'scale(1.3)'; }, ms || 1400); };
+    hud.banner = function (text, ms, color) { if (/k\.?\s*o/i.test(text)) SFX.ko(); else if (/round|fight|wave|final/i.test(text)) SFX.bell(); SFX.say(text); banner.textContent = text; banner.style.color = color || '#ffe14a'; banner.style.opacity = '1'; banner.style.transform = 'scale(1)'; clearTimeout(bannerTimer); bannerTimer = setTimeout(function () { banner.style.opacity = '0'; banner.style.transform = 'scale(1.3)'; }, ms || 1400); };
     // hud.screen('TITLE', ['line', 'line']) shows a full overlay (menu / win / lose). hud.screen(null) hides it.
     hud.screen = function (title, lines, color) {
       if (title === null || title === undefined) { screen.style.display = 'none'; hud.showBars(true); return; }
