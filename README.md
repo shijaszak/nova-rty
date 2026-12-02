@@ -12,7 +12,7 @@ RTY Buildathon #2 entry · `roadtoycmu` · **Track 01: A popular game**
 
 ## Using it
 
-1. Choose **3D action** (energy battle, boss duel, monster hunt, lava arena, space showdown, snow guardian) or **2D arcade** (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer), or type your own idea.
+1. Choose **3D action** (versus fighter, energy battle, boss duel, monster hunt, lava arena, space showdown, snow guardian) or **2D arcade** (endless runner, brick breaker, grow-as-you-eat, space shooter, tap to fly, platformer), or type your own idea.
 2. Watch the agents work, and watch the bot play your game before you do.
 3. Keep chatting to change it ("make it night", "add a shield"). Every change is redesigned, rewritten and playtested again. If a change breaks the game, you keep the last version that passed.
 4. Publish. Anyone can play it and remix it into their own.

@@ -392,8 +392,8 @@
     };
     // Fighting-game camera: looks side-on at two fighters who move along the X axis at z = 0.
     world.sideView = function (a, b, dt) {
-      var ax = a.position.x, bx = b.position.x, mid = (ax + bx) / 2, sep = Math.abs(ax - bx), dist = Math.max(7.5, sep * 0.95 + 4.5), top = Math.max(a.position.y, b.position.y);
-      tmp.set(mid, 2.1 + top * 0.35, dist); camPos.lerp(tmp, Math.min(1, dt * 6)); look.set(mid, 1.25 + top * 0.3, 0);
+      var ax = a.position.x, bx = b.position.x, mid = (ax + bx) / 2, sep = Math.abs(ax - bx), dist = Math.max(5.0, sep * 0.6 + 3.4), top = Math.max(a.position.y, b.position.y);
+      tmp.set(mid, 1.7 + top * 0.35, dist); camPos.lerp(tmp, Math.min(1, dt * 6)); look.set(mid, 1.25 + top * 0.3, 0);
       camera.position.copy(camPos); if (shake > 0.001) camera.position.add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, 0)); camera.lookAt(look);
     };
     // Screen-relative move direction when using world.follow with a focus target (lock-on camera).
